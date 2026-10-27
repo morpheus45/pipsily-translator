@@ -46,6 +46,12 @@ function echecTraduction(config: EngineConfig, echec: EchecMlkit | null): string
   return "Aucun moteur n'a pu traduire. Appuie sur ✦ pour télécharger les langues ou ajouter une clé.";
 }
 
+/**
+ * Combien de temps attendre un résultat final après la fermeture du micro,
+ * avant de conclure soi-même avec le dernier texte entendu.
+ */
+const GRACE_FIN = 700;
+
 export type Side = "top" | "bottom";
 export type Phase = "idle" | "listening" | "translating" | "speaking";
 
@@ -117,6 +123,20 @@ export function useConversation(
    *  retraduire, et à reconnaître une réponse devenue obsolète. */
   const interimSent = useRef("");
   /**
+   * Le dernier texte entendu, final ou non.
+   *
+   * Android referme parfois la reconnaissance sans jamais livrer de
+   * résultat final — c'est audible : le bip de fin tombe au milieu de la
+   * phrase. Sans ce garde, la phrase était simplement perdue, sans
+   * traduction et sans message.
+   */
+  const dernierTexte = useRef("");
+  /** La phrase de ce tour a déjà été conclue : ne pas la traduire deux fois. */
+  const conclu = useRef(false);
+  /** Délai de grâce après la fermeture du micro, le temps qu'un vrai
+   *  résultat final arrive encore. */
+  const minuteurFin = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
    * Les derniers échanges, dans leur langue d'origine.
    *
    * C'est ce qui permet au moteur de savoir à quoi renvoie « il », de ne pas
@@ -158,6 +178,7 @@ export function useConversation(
     const from = languageOf[side];
     const to = languageOf[side === "top" ? "bottom" : "top"];
     const ticket = turnSeq.current;
+    dernierTexte.current = heard;
 
     if (!event.isFinal) {
       // Afficher tout de suite ce qui est entendu : c'est ce qui donne la
@@ -205,7 +226,25 @@ export function useConversation(
       return;
     }
 
-    // Phrase terminée : traduction définitive, puis lecture à voix haute.
+    conclure(side, heard, ticket);
+  });
+
+  /**
+   * Conclure un tour : traduction définitive, puis lecture à voix haute.
+   *
+   * Appelée par le résultat final quand Android en livre un, et sinon par
+   * le délai de grâce qui suit la fermeture du micro.
+   */
+  function conclure(side: Side, heard: string, ticket: number) {
+    if (minuteurFin.current) {
+      clearTimeout(minuteurFin.current);
+      minuteurFin.current = null;
+    }
+    conclu.current = true;
+
+    const from = languageOf[side];
+    const to = languageOf[side === "top" ? "bottom" : "top"];
+
     interimSent.current = "";
     setPhase("translating");
     setTurn((current) => ({
@@ -248,7 +287,7 @@ export function useConversation(
       setPhase("idle");
       setError("La traduction s'est interrompue. Réessaie.");
     });
-  });
+  }
 
   useSpeechRecognitionEvent("error", (event) => {
     // "aborted" est le résultat normal d'un arrêt volontaire.
@@ -261,6 +300,10 @@ export function useConversation(
     turnSide.current = null;
     turnSeq.current++;
     volume.set(0);
+    if (minuteurFin.current) {
+      clearTimeout(minuteurFin.current);
+      minuteurFin.current = null;
+    }
   });
 
   useSpeechRecognitionEvent("end", () => {
@@ -272,6 +315,26 @@ export function useConversation(
     // Ne pas repasser en "idle" ici : la traduction ou la lecture peut être
     // encore en cours alors que le micro est déjà fermé.
     setPhase((current) => (current === "listening" ? "idle" : current));
+
+    // Filet de rattrapage. Sur plusieurs appareils — et c'est audible, le
+    // bip de fin tombe au milieu de la phrase — la reconnaissance se
+    // referme sans jamais émettre de résultat final. L'application
+    // attendait alors un événement qui ne viendrait pas : texte transcrit
+    // à l'écran, panneau d'en face vide, aucun message. On laisse d'abord
+    // sa chance à un vrai final, puis on conclut avec ce qu'on a entendu.
+    if (conclu.current) return;
+    const side = turnSide.current;
+    const heard = dernierTexte.current.trim();
+    if (!side || !heard) return;
+
+    const ticket = turnSeq.current;
+    if (minuteurFin.current) clearTimeout(minuteurFin.current);
+    minuteurFin.current = setTimeout(() => {
+      minuteurFin.current = null;
+      if (conclu.current) return;
+      if (turnSeq.current !== ticket) return;
+      conclure(side, heard, ticket);
+    }, GRACE_FIN);
   });
 
   // --- Actions ----------------------------------------------------------
@@ -303,8 +366,14 @@ export function useConversation(
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
+      if (minuteurFin.current) {
+        clearTimeout(minuteurFin.current);
+        minuteurFin.current = null;
+      }
       turnSeq.current++;
       interimSent.current = "";
+      dernierTexte.current = "";
+      conclu.current = false;
       turnSide.current = side;
       activeRef.current = side;
       setActive(side);
@@ -313,9 +382,10 @@ export function useConversation(
 
       ExpoSpeechRecognitionModule.start({
         lang: from.stt,
-        // Le pack est installé : Android dicte sans réseau. Sinon il
-        // faudrait le forcer et la reconnaissance échouerait franchement.
-        requiresOnDeviceRecognition: paroleInstallee(from),
+        // Uniquement sur demande explicite de hors-ligne d'abord. Forcer
+        // la dictée sur l'appareil dès que le pack existe la dégrade sur
+        // certaines ROM : la reconnaissance se referme en pleine phrase.
+        requiresOnDeviceRecognition: config.offlineFirst && paroleInstallee(from),
         interimResults: true,
         continuous: false,
         addsPunctuation: true,
@@ -328,7 +398,7 @@ export function useConversation(
         },
       });
     },
-    [languageOf, paroleInstallee],
+    [languageOf, paroleInstallee, config.offlineFirst],
   );
 
   const stop = useCallback(() => {
@@ -358,6 +428,7 @@ export function useConversation(
 
   useEffect(
     () => () => {
+      if (minuteurFin.current) clearTimeout(minuteurFin.current);
       ExpoSpeechRecognitionModule.abort();
       Speech.stop();
     },
