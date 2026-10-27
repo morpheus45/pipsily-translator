@@ -13,7 +13,12 @@ import {
 } from "react-native";
 
 import { theme } from "../theme.ts";
-import { tailleMemoire, viderMemoire, type Formality } from "../engines/index.ts";
+import {
+  dernierEchecGemini,
+  tailleMemoire,
+  viderMemoire,
+  type Formality,
+} from "../engines/index.ts";
 import type { Brique, EtatBrique, Offline } from "../offline.ts";
 import type { Settings } from "../settings.ts";
 
@@ -62,9 +67,15 @@ export function SettingsSheet({
   // Relu à chaque ouverture : la mémoire grossit pendant qu'on s'en sert,
   // et c'est précisément ce que l'utilisateur doit pouvoir constater.
   const [souvenirs, setSouvenirs] = useState(0);
+  // Relu à l'ouverture : si la traduction est retombée sur le secours,
+  // c'est ici que l'on doit pouvoir lire pourquoi Gemini n'a pas répondu.
+  const [echecGemini, setEchecGemini] = useState<string | null>(null);
 
   useEffect(() => {
-    if (visible) setSouvenirs(tailleMemoire());
+    if (visible) {
+      setSouvenirs(tailleMemoire());
+      setEchecGemini(dernierEchecGemini());
+    }
   }, [visible]);
 
   return (
@@ -120,6 +131,14 @@ export function SettingsSheet({
               autoCorrect={false}
               secureTextEntry={!montrerCles}
             />
+            {echecGemini ? (
+              <View style={styles.echec}>
+                <Text style={styles.echecTitre}>Dernier appel refusé</Text>
+                <Text style={styles.echecBrut} selectable>
+                  {echecGemini}
+                </Text>
+              </View>
+            ) : null}
           </Section>
 
           <Section
@@ -463,6 +482,22 @@ const styles = StyleSheet.create({
   },
   alerteTitre: { color: theme.text, fontSize: 14, fontWeight: "700", marginBottom: 7 },
   alerteTexte: { color: theme.textDim, fontSize: 13, lineHeight: 19 },
+
+  echec: {
+    marginTop: 9,
+    padding: 11,
+    borderRadius: 10,
+    backgroundColor: "rgba(242, 85, 90, 0.10)",
+    borderWidth: 1,
+    borderColor: theme.danger,
+  },
+  echecTitre: { color: theme.danger, fontSize: 12, fontWeight: "700", marginBottom: 5 },
+  echecBrut: {
+    color: theme.text,
+    fontSize: 12,
+    lineHeight: 17,
+    fontFamily: Platform.OS === "android" ? "monospace" : "Menlo",
+  },
   alerteEtiquette: {
     color: theme.textFaint,
     fontSize: 11,

@@ -23,6 +23,21 @@ export const MODELE_PAR_DEFAUT = "gemini-flash-latest";
 
 let budgetReflexionRefuse = false;
 
+/**
+ * Pourquoi le dernier appel n'a rien rendu.
+ *
+ * Les cinq chemins d'échec renvoyaient tous `null` : réseau, clé refusée,
+ * modèle introuvable, quota, réponse filtrée. La cascade passait alors au
+ * moteur suivant sans un mot, et l'écran finissait par afficher du
+ * secours — « Kids are fine » pour « bonjour comment allez-vous » —
+ * comme si de rien n'était.
+ */
+let dernierEchec: string | null = null;
+
+export function dernierEchecGemini(): string | null {
+  return dernierEchec;
+}
+
 function consignes(request: TranslationRequest, registre: string): string {
   return [
     `Tu traduis une conversation orale en direct, du ${request.from.label} vers le ${request.to.label}.`,
@@ -142,7 +157,24 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
         reponse = await appeler(cle, modele, request, false);
       }
 
-      if (!reponse || !reponse.ok) return null;
+      if (!reponse) {
+        dernierEchec = "Pas de réponse : réseau indisponible ou délai de 12 s dépassé.";
+        return null;
+      }
+
+      if (!reponse.ok) {
+        // Le corps d'erreur de l'API nomme la cause : clé invalide, modèle
+        // inconnu, quota épuisé. C'est l'information qui manquait.
+        let detail = "";
+        try {
+          const corps = (await reponse.json()) as { error?: { message?: string } };
+          detail = corps.error?.message ?? "";
+        } catch {
+          /* Corps illisible : le code HTTP suffira. */
+        }
+        dernierEchec = `HTTP ${reponse.status}${detail ? ` — ${detail}` : ""}`.slice(0, 300);
+        return null;
+      }
 
       try {
         const corps = (await reponse.json()) as {
@@ -152,13 +184,20 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
         const candidat = corps.candidates?.[0];
         // Une réponse tronquée donnerait une phrase coupée en plein milieu.
         if (candidat?.finishReason && !["STOP", "MAX_TOKENS"].includes(candidat.finishReason)) {
+          dernierEchec = `Réponse écartée par le modèle (${candidat.finishReason}).`;
           return null;
         }
 
         const texte = candidat?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
         const propre = nettoyer(texte);
-        return propre.length > 0 ? propre : null;
-      } catch {
+        if (propre.length === 0) {
+          dernierEchec = "Le modèle a répondu sans aucun texte.";
+          return null;
+        }
+        dernierEchec = null;
+        return propre;
+      } catch (e) {
+        dernierEchec = `Réponse illisible : ${e instanceof Error ? e.message : String(e)}`.slice(0, 300);
         return null;
       }
     },

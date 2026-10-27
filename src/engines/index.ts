@@ -22,6 +22,7 @@ export {
   type EchecMlkit,
 } from "./mlkit.ts";
 export { supporteDeepl } from "./deepl.ts";
+export { dernierEchecGemini } from "./gemini.ts";
 export {
   chargerMemoire,
   tailleMemoire,
