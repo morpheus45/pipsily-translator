@@ -7,7 +7,7 @@ import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { LanguageSheet } from "./src/components/LanguageSheet.tsx";
 import { SettingsSheet } from "./src/components/SettingsSheet.tsx";
 import { SpeakerPanel } from "./src/components/SpeakerPanel.tsx";
-import { ENGINE_LABELS } from "./src/engines/index.ts";
+import { ENGINE_LABELS, ENGINE_QUALITY, moteurPrevu } from "./src/engines/index.ts";
 import { DEFAULT_BOTTOM, DEFAULT_TOP, type Language } from "./src/languages.ts";
 import { useOffline } from "./src/offline.ts";
 import { useSettings } from "./src/settings.ts";
@@ -67,20 +67,64 @@ export default function App() {
     [sheetFor],
   );
 
-  // Une seule ligne d'état, en bas : d'où vient la traduction. Les moteurs
-  // n'ont ni la même qualité ni la même vitesse, et la différence doit se
-  // voir sans avoir à la chercher.
-  const etat = offline.occupe
-    ? "Téléchargement des langues…"
-    : turn?.engine
-      ? ENGINE_LABELS[turn.engine]
-      : qualiteActive
-        ? "Traduction soignée"
-        : offline.pret
-          ? "Prêt hors ligne"
-          // Ne rien afficher laissait croire que tout allait bien alors
-          // qu'aucun moteur n'était en mesure de répondre.
-          : "Aucun moteur prêt — appuie sur ✦";
+  // Quel moteur prendra la phrase suivante, sans la lancer. Dépend de la
+  // paire : DeepL ne couvre pas tout, et l'annoncer « soignée » sur une
+  // langue qu'il ignore était faux.
+  const prevu = useMemo(
+    () =>
+      moteurPrevu(
+        {
+          text: "",
+          from: bottom,
+          to: top,
+          context: [],
+          formality: settings.formality,
+          interim: false,
+        },
+        engineConfig,
+      ),
+    [bottom, top, settings.formality, engineConfig],
+  );
+
+  /**
+   * Une seule ligne d'état, en bas.
+   *
+   * Elle dit la qualité, pas seulement la provenance : « Hors ligne »
+   * indiquait d'où venait la phrase, jamais si on pouvait la dire à un
+   * inconnu sans rougir. Le cas qui compte est la clé configurée mais le
+   * réseau coupé — la traduction retombe en mot à mot en silence.
+   */
+  const etat = useMemo((): { texte: string; couleur: string } => {
+    if (offline.occupe) {
+      return { texte: "Téléchargement des langues…", couleur: theme.top.accent };
+    }
+
+    // Ce qui vient d'être traduit prime : c'est la phrase qu'on va dire.
+    if (turn?.engine) {
+      const soignee = ENGINE_QUALITY[turn.engine] === "soignee";
+      return {
+        texte: `${ENGINE_LABELS[turn.engine]} · ${soignee ? "soignée" : "approximative"}`,
+        couleur: soignee ? theme.ok : theme.bottom.accent,
+      };
+    }
+
+    if (prevu === null) {
+      return { texte: "Aucun moteur prêt — appuie sur ✦", couleur: theme.danger };
+    }
+
+    // L'embarqué se déclare disponible dès que le module natif est là.
+    // Sans modèle téléchargé il ne rendra pourtant rien, et seul le
+    // secours réseau répondrait : l'annoncer « prêt » serait mentir.
+    if (prevu === "mlkit" && !offline.pret) {
+      return { texte: "Modèles non téléchargés — appuie sur ✦", couleur: theme.bottom.accent };
+    }
+
+    const soignee = ENGINE_QUALITY[prevu] === "soignee";
+    return {
+      texte: `Prochaine phrase : ${ENGINE_LABELS[prevu]}${soignee ? "" : ", approximative"}`,
+      couleur: theme.textFaint,
+    };
+  }, [offline.occupe, offline.pret, turn?.engine, prevu]);
 
   return (
     <SafeAreaProvider>
@@ -153,7 +197,7 @@ export default function App() {
           onPickLanguage={() => setSheetFor("bottom")}
         />
 
-        {etat !== "" && <Text style={styles.etat}>{etat}</Text>}
+        <Text style={[styles.etat, { color: etat.couleur }]}>{etat.texte}</Text>
 
         {error !== null && (
           <Animated.View

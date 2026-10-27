@@ -17,6 +17,23 @@ export const ENGINE_LABELS: Record<EngineId, string> = {
   mymemory: "Secours",
 };
 
+/**
+ * Ce que vaut la traduction produite.
+ *
+ * C'est l'information qui manquait à l'écran : « Hors ligne » dit d'où
+ * vient la phrase, pas si on peut la dire à un inconnu sans rougir. Le cas
+ * qui compte est celui où une clé est configurée mais le réseau absent :
+ * la phrase part en mot à mot sans que personne ne s'en aperçoive.
+ */
+export type Qualite = "soignee" | "approximative";
+
+export const ENGINE_QUALITY: Record<EngineId, Qualite> = {
+  gemini: "soignee",
+  deepl: "soignee",
+  mlkit: "approximative",
+  mymemory: "approximative",
+};
+
 /** Niveau de langue demandé au moteur. */
 export type Formality = "auto" | "formel" | "familier";
 

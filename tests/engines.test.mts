@@ -69,7 +69,9 @@ const fauxFetch = (async (url: string) => {
 
 globalThis.fetch = fauxFetch;
 
-const { translate, viderCache, paireHorsLigne } = await import("../src/engines/index.ts");
+const { translate, viderCache, paireHorsLigne, moteurPrevu } = await import(
+  "../src/engines/index.ts"
+);
 
 const AVEC_CLES: EngineConfig = {
   geminiKey: "cle-gemini",
@@ -243,4 +245,18 @@ test("texte vide et langues identiques ne sollicitent aucun moteur", async () =>
   assert.equal(memeLangue.text, "bonjour");
 
   assert.deepEqual(appels, []);
+});
+
+test("l'annonce du prochain moteur suit la couverture réelle de DeepL", async () => {
+  // Cette prédiction pilote la ligne d'état. Annoncer « soignée » sur une
+  // langue que DeepL ne couvre pas promettait une qualité qui n'arriverait
+  // jamais, et le mensonge ne se voyait qu'une fois la phrase dite.
+  const seulementDeepl: EngineConfig = { ...SANS_CLE, deeplKey: "cle-deepl:fx" };
+
+  assert.equal(moteurPrevu(demande({ to: en }), seulementDeepl), "deepl");
+  assert.equal(
+    moteurPrevu(demande({ to: sw }), seulementDeepl),
+    "mlkit",
+    "hors couverture DeepL, c'est l'embarqué qui prendra la phrase",
+  );
 });
