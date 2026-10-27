@@ -21,6 +21,23 @@ const HOTE = "https://generativelanguage.googleapis.com/v1beta/models";
 /** Alias maintenu par Google vers le meilleur modèle rapide du moment. */
 export const MODELE_PAR_DEFAUT = "gemini-flash-latest";
 
+/**
+ * Modèles essayés quand celui demandé n'existe pas.
+ *
+ * Les alias de Google changent, et un nom périmé rend un 404 : le moteur
+ * était écarté en silence et la cascade descendait d'un cran, sans que
+ * rien n'indique qu'il suffisait de corriger un mot. L'application se
+ * rabat maintenant toute seule, et retient ce qui a marché.
+ */
+const REPLIS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"] as const;
+
+/** Modèle dont on sait qu'il répond, une fois un repli trouvé. */
+let modeleRetenu: string | null = null;
+
+export function modeleGeminiRetenu(): string | null {
+  return modeleRetenu;
+}
+
 let budgetReflexionRefuse = false;
 
 /**
@@ -148,13 +165,29 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
     translate: async (request) => {
       if (!cle) return null;
 
-      let reponse = await appeler(cle, modele, request, !budgetReflexionRefuse);
+      const vise = modeleRetenu ?? modele;
+      let reponse = await appeler(cle, vise, request, !budgetReflexionRefuse);
 
       // Un modèle qui ignore `thinkingConfig` rejette la requête : on retente
       // sans, une fois, puis on s'en souvient.
       if (reponse && reponse.status === 400 && !budgetReflexionRefuse) {
         budgetReflexionRefuse = true;
-        reponse = await appeler(cle, modele, request, false);
+        reponse = await appeler(cle, vise, request, false);
+      }
+
+      // Modèle inconnu : essayer les replis plutôt que d'abandonner sur un
+      // nom périmé. Seul un 404 le justifie — une clé refusée ou un quota
+      // épuisé se reproduiraient à l'identique sur tous les modèles.
+      if (reponse && reponse.status === 404) {
+        for (const repli of REPLIS) {
+          if (repli === vise) continue;
+          const essai = await appeler(cle, repli, request, !budgetReflexionRefuse);
+          if (essai && essai.ok) {
+            modeleRetenu = repli;
+            reponse = essai;
+            break;
+          }
+        }
       }
 
       if (!reponse) {

@@ -21,6 +21,8 @@ let geminiRepond: string | null = "Gemini";
 let deeplRepond: string | null = "DeepL";
 /** Play Services en cours de mise à jour : le gestionnaire de modèles lève. */
 let gestionnaireCasse = false;
+/** Modèles que l'API accepte. null = elle les accepte tous. */
+let modelesValides: string[] | null = null;
 
 mock.module("expo-mlkit-translation", {
   namedExports: {
@@ -72,6 +74,12 @@ const fauxFetch = (async (url: string) => {
 
   if (u.includes("generativelanguage")) {
     appels.push("gemini");
+    if (modelesValides) {
+      const demande = u.match(/models\/([^:]+):/)?.[1] ?? "";
+      if (!modelesValides.includes(demande)) {
+        return reponse({ error: { message: `models/${demande} is not found` } }, false, 404);
+      }
+    }
     if (geminiRepond === null) return reponse({}, false, 500);
     return reponse({
       candidates: [{ content: { parts: [{ text: geminiRepond }] }, finishReason: "STOP" }],
@@ -136,6 +144,7 @@ beforeEach(async () => {
   geminiRepond = "Gemini";
   deeplRepond = "DeepL";
   gestionnaireCasse = false;
+  modelesValides = null;
   viderCache();
 });
 
@@ -355,4 +364,16 @@ test("le mot à mot n'entre jamais en mémoire", async () => {
   const ensuite = await translate({ ...phrase }, SANS_CLE);
 
   assert.equal(ensuite.text, "", "aucun souvenir ne doit exister pour une traduction approximative");
+});
+
+test("un nom de modèle périmé ne fait plus tomber Gemini", async () => {
+  // Les alias de Google changent. Un nom périmé rend un 404, et le moteur
+  // était écarté en silence : la cascade descendait d'un cran sans que
+  // rien n'indique qu'il suffisait de corriger un mot.
+  modelesValides = ["gemini-2.5-flash"];
+
+  const r = await translate(demande(), { ...AVEC_CLES, geminiModel: "gemini-nexistepas" });
+
+  assert.equal(r.engine, "gemini", "un repli doit prendre le relais");
+  assert.equal(r.text, "Gemini");
 });
