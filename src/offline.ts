@@ -4,6 +4,7 @@ import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 
 import { matchesLocale, type Language } from "./languages.ts";
+import { voixSuperieure } from "./voix.ts";
 import {
   dernierMessageMlkit,
   mlkitDisponible,
@@ -117,6 +118,8 @@ export function useOffline(top: Language, bottom: Language): Offline {
   const [occupe, setOccupe] = useState(false);
   const [echoue, setEchoue] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  /** Une voix de qualité supérieure existe pour les deux langues. */
+  const [voixRiche, setVoixRiche] = useState<boolean | null>(null);
 
   /** Locales de dictée installées, pour `requiresOnDeviceRecognition`. */
   const installees = useRef<string[] | null>(null);
@@ -161,7 +164,9 @@ export function useOffline(top: Language, bottom: Language): Offline {
 
     // --- Voix ---
     const langues = await voixInstallees();
+    const riches = await Promise.all([voixSuperieure(top), voixSuperieure(bottom)]);
     if (garde()) {
+      setVoixRiche(riches.every(Boolean));
       if (langues === null) setVoix("inconnu");
       else {
         const couverte = (l: Language) => langues.some((loc) => matchesLocale(l, loc));
@@ -237,7 +242,22 @@ export function useOffline(top: Language, bottom: Language): Offline {
   const briques: Brique[] = [
     { cle: "traduction", ...TITRES.traduction, etat: traduction },
     { cle: "parole", ...TITRES.parole, etat: parole },
-    { cle: "voix", ...TITRES.voix, etat: voix },
+    {
+      cle: "voix",
+      titre: TITRES.voix.titre,
+      // Dire laquelle est utilisée. « Robotique » n'est pas un défaut de
+      // l'application : c'est la voix de base d'Android, et une meilleure
+      // s'installe depuis les réglages du système.
+      aide:
+        voix !== "pret"
+          ? TITRES.voix.aide
+          : voixRiche === true
+            ? "Voix de qualité supérieure installée pour les deux langues."
+            : voixRiche === false
+              ? "Seule la voix de base est installée — c'est elle qui sonne mécanique. Réglages Android → Langues → Synthèse vocale → Google → Installer les données vocales."
+              : TITRES.voix.aide,
+      etat: voix,
+    },
   ];
 
   return {

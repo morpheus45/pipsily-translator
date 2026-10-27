@@ -8,6 +8,7 @@ import {
 } from "expo-speech-recognition";
 
 import type { Language } from "./languages.ts";
+import { choisirVoix } from "./voix.ts";
 import {
   dernierEchecGemini,
   dernierEchecMlkit,
@@ -152,12 +153,29 @@ export function useConversation(
    */
   const history = useRef<ContextLine[]>([]);
 
-  const speak = useCallback((text: string, language: Language) => {
+  const speak = useCallback(async (text: string, language: Language) => {
     if (!text) return;
-    Speech.stop();
+
+    // Android laisse tomber l'énoncé quand stop() et speak() se suivent
+    // immédiatement. D'où une lecture qui partait une fois sur deux.
+    try {
+      if (await Speech.isSpeakingAsync()) {
+        Speech.stop();
+        await new Promise((r) => setTimeout(r, 120));
+      }
+    } catch {
+      /* Moteur de synthèse muet sur la question : on tente quand même. */
+    }
+
+    // Voix choisie explicitement : sans cela Android en prend une au
+    // hasard parmi celles de la langue, et change d'une phrase à l'autre.
+    const voix = await choisirVoix(language);
+
     Speech.speak(text, {
       language: language.tts,
+      ...(voix ? { voice: voix } : {}),
       rate: 0.95,
+      pitch: 1.0,
       onDone: () => setPhase("idle"),
       onStopped: () => setPhase("idle"),
       onError: () => setPhase("idle"),
@@ -286,7 +304,7 @@ export function useConversation(
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setPhase("speaking");
-      speak(result.text, to);
+      void speak(result.text, to);
     }).catch(() => {
       // Sans ce filet, une exception laissait le panneau sur « … » pour
       // toujours : pas de traduction, pas de voix, et aucun message.
@@ -420,7 +438,7 @@ export function useConversation(
     if (!turn?.target) return;
     const to = languageOf[turn.side === "top" ? "bottom" : "top"];
     setPhase("speaking");
-    speak(turn.target, to);
+    void speak(turn.target, to);
   }, [turn, languageOf, speak]);
 
   const clearError = useCallback(() => setError(null), []);
