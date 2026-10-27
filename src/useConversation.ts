@@ -7,8 +7,16 @@ import {
   useSpeechRecognitionEvent,
 } from "expo-speech-recognition";
 
-import type { Language } from "./languages";
-import { isPairOffline, preloadPair, translate, type Engine } from "./translation";
+import type { Language } from "./languages.ts";
+import {
+  paireHorsLigne,
+  prechargerPaire,
+  translate,
+  type ContextLine,
+  type EngineConfig,
+  type EngineId,
+  type Formality,
+} from "./engines/index.ts";
 
 /**
  * Un tour de parole, de bout en bout : écouter → transcrire → traduire → dire.
@@ -28,7 +36,8 @@ export type Turn = {
   source: string;
   /** La traduction, dans la langue de l'interlocuteur. */
   target: string;
-  engine: Engine;
+  /** Le moteur qui a produit la traduction, null tant qu'il n'y en a pas. */
+  engine: EngineId | null;
   /** Faux tant que le locuteur n'a pas fini sa phrase. */
   settled: boolean;
 };
@@ -62,7 +71,11 @@ export type Conversation = {
   clearError: () => void;
 };
 
-export function useConversation(languageOf: Record<Side, Language>): Conversation {
+export function useConversation(
+  languageOf: Record<Side, Language>,
+  config: EngineConfig,
+  formality: Formality,
+): Conversation {
   const [phase, setPhase] = useState<Phase>("idle");
   const [active, setActive] = useState<Side | null>(null);
   const [turn, setTurn] = useState<Turn | null>(null);
@@ -87,6 +100,14 @@ export function useConversation(languageOf: Record<Side, Language>): Conversatio
   /** Dernier texte confié à la traduction partielle. Sert à ne pas le
    *  retraduire, et à reconnaître une réponse devenue obsolète. */
   const interimSent = useRef("");
+  /**
+   * Les derniers échanges, dans leur langue d'origine.
+   *
+   * C'est ce qui permet au moteur de savoir à quoi renvoie « il », de ne pas
+   * changer de registre en cours de conversation, et de lever les
+   * homonymies. Gardé en mémoire seulement : rien n'est écrit sur le disque.
+   */
+  const history = useRef<ContextLine[]>([]);
 
   const speak = useCallback((text: string, language: Language) => {
     if (!text) return;
@@ -130,14 +151,24 @@ export function useConversation(languageOf: Record<Side, Language>): Conversatio
         side,
         source: heard,
         target: current && current.side === side && !current.settled ? current.target : "",
-        engine: current && current.side === side && !current.settled ? current.engine : "none",
+        engine: current && current.side === side && !current.settled ? current.engine : null,
         settled: false,
       }));
 
       // Traduction partielle, uniquement sur l'appareil (cf. translation.ts).
       if (heard !== interimSent.current) {
         interimSent.current = heard;
-        translate(heard, from, to, { interim: true }).then((result) => {
+        translate(
+          {
+            text: heard,
+            from,
+            to,
+            context: history.current,
+            formality,
+            interim: true,
+          },
+          config,
+        ).then((result) => {
           // Obsolète si le tour a changé, ou si un texte plus récent est
           // parti depuis : afficher l'ancien ferait reculer l'écran.
           if (turnSeq.current !== ticket) return;
@@ -163,18 +194,25 @@ export function useConversation(languageOf: Record<Side, Language>): Conversatio
       // Garder la traduction partielle à l'écran pendant le calcul de la
       // version définitive, plutôt que de vider le panneau.
       target: current && current.side === side ? current.target : "",
-      engine: current && current.side === side ? current.engine : "none",
+      engine: current && current.side === side ? current.engine : null,
       settled: true,
     }));
 
-    translate(heard, from, to).then((result) => {
+    translate(
+      { text: heard, from, to, context: history.current, formality, interim: false },
+      config,
+    ).then((result) => {
       if (turnSeq.current !== ticket) return;
 
       if (!result.text) {
         setPhase("idle");
-        setError("La traduction a échoué : ni modèle hors ligne, ni réseau.");
+        setError("Aucun moteur n'a pu traduire : ni clé configurée, ni modèle hors ligne, ni réseau.");
         return;
       }
+
+      // La phrase rejoint le contexte des suivantes. Six tours suffisent à
+      // lever les ambiguïtés sans alourdir chaque requête.
+      history.current = [...history.current, { source: heard, lang: from.label }].slice(-6);
 
       setTurn({ side, source: heard, target: result.text, engine: result.engine, settled: true });
 
@@ -285,10 +323,13 @@ export function useConversation(languageOf: Record<Side, Language>): Conversatio
   const bottom = languageOf.bottom;
   useEffect(() => {
     let cancelled = false;
+    // Repartir d'un contexte vide : les échanges précédents portaient sur
+    // une autre paire de langues et égareraient le moteur.
+    history.current = [];
 
     (async () => {
       // Déjà sur l'appareil : rien à annoncer, rien à télécharger.
-      if (await isPairOffline(top, bottom)) {
+      if (await paireHorsLigne(top, bottom)) {
         if (!cancelled) setOffline(true);
         return;
       }
@@ -297,11 +338,11 @@ export function useConversation(languageOf: Record<Side, Language>): Conversatio
       setOffline(false);
       setPreparing(true);
 
-      await Promise.all([preloadPair(top, bottom), preloadPair(bottom, top)]);
+      await Promise.all([prechargerPaire(top, bottom), prechargerPaire(bottom, top)]);
       if (cancelled) return;
 
       setPreparing(false);
-      setOffline(await isPairOffline(top, bottom));
+      setOffline(await paireHorsLigne(top, bottom));
     })();
 
     return () => {

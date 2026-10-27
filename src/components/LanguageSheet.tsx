@@ -9,8 +9,8 @@ import {
   View,
 } from "react-native";
 
-import { LANGUAGES, matchesLocale, type Language } from "../languages";
-import { theme } from "../theme";
+import { LANGUAGES, matchesLocale, type Language } from "../languages.ts";
+import { theme } from "../theme.ts";
 
 /**
  * Choix de la langue d'un côté.

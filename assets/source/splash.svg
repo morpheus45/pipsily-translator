@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="gFond" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#171D2D"/><stop offset="1" stop-color="#080B12"/>
+    </linearGradient>
+    <linearGradient id="gBleu" x1="0.1" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#8FCDFF"/><stop offset="1" stop-color="#2C86E3"/>
+    </linearGradient>
+    <linearGradient id="gAmbre" x1="0.2" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#FFD98F"/><stop offset="1" stop-color="#EF9310"/>
+    </linearGradient>
+    <radialGradient id="gHalo" cx="0.45" cy="0.3" r="0.72">
+      <stop offset="0" stop-color="#5BB0FF" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#5BB0FF" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="cBulle"><path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z"/></clipPath>
+    <clipPath id="cBas"><path d="M 60,700 C 320,640 560,360 980,180 L 980,1000 L 60,1000 Z"/></clipPath>
+  </defs>
+  <g transform="translate(196.6,173.8) scale(0.6159)">
+    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="url(#gBleu)"/>
+    <g clip-path="url(#cBas)">
+      <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="url(#gAmbre)"/>
+    </g>
+    <g clip-path="url(#cBulle)">
+      <path d="M 60,700 C 320,640 560,360 980,180" fill="none" stroke="#080B12" stroke-width="30"/>
+    </g>
+  </g>
+</svg>

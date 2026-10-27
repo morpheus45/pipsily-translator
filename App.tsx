@@ -4,14 +4,17 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 
-import { LanguageSheet } from "./src/components/LanguageSheet";
-import { SpeakerPanel } from "./src/components/SpeakerPanel";
-import { DEFAULT_BOTTOM, DEFAULT_TOP, type Language } from "./src/languages";
-import { theme } from "./src/theme";
-import { useConversation, type Side } from "./src/useConversation";
+import { LanguageSheet } from "./src/components/LanguageSheet.tsx";
+import { SettingsSheet } from "./src/components/SettingsSheet.tsx";
+import { SpeakerPanel } from "./src/components/SpeakerPanel.tsx";
+import { ENGINE_LABELS } from "./src/engines/index.ts";
+import { DEFAULT_BOTTOM, DEFAULT_TOP, type Language } from "./src/languages.ts";
+import { useSettings } from "./src/settings.ts";
+import { theme } from "./src/theme.ts";
+import { useConversation, type Side } from "./src/useConversation.ts";
 
 /**
- * Traducteur de conversation face à face.
+ * Pipsily Translator — traduction de conversation en face à face.
  *
  * Le téléphone se pose entre deux personnes. Chacune a sa moitié d'écran,
  * sa langue et son micro ; le haut est retourné pour être lu d'en face.
@@ -21,11 +24,14 @@ export default function App() {
   const [top, setTop] = useState<Language>(DEFAULT_TOP);
   const [bottom, setBottom] = useState<Language>(DEFAULT_BOTTOM);
   const [sheetFor, setSheetFor] = useState<Side | null>(null);
+  const [reglagesOuverts, setReglagesOuverts] = useState(false);
   const [recognizable, setRecognizable] = useState<string[] | null>(null);
+
+  const { settings, update, engineConfig, qualiteActive } = useSettings();
 
   const languageOf = useMemo(() => ({ top, bottom }), [top, bottom]);
   const { phase, active, turn, error, volume, preparing, offline, listen, stop, replay, clearError } =
-    useConversation(languageOf);
+    useConversation(languageOf, engineConfig, settings.formality);
 
   // Quelles langues cet appareil sait réellement écouter. Android 12 et
   // antérieurs renvoient une liste vide : on reste alors silencieux plutôt
@@ -59,16 +65,18 @@ export default function App() {
     [sheetFor],
   );
 
-  // Une seule ligne d'état, en bas : d'où vient la traduction. « Hors
-  // ligne » et « par le réseau » n'ont ni la même vitesse ni la même
-  // qualité, et la différence doit être visible sans la chercher.
-  const engineLabel = preparing
+  // Une seule ligne d'état, en bas : d'où vient la traduction. Les moteurs
+  // n'ont ni la même qualité ni la même vitesse, et la différence doit se
+  // voir sans avoir à la chercher.
+  const etat = preparing
     ? "Téléchargement des langues…"
-    : turn?.engine === "network"
-      ? "Traduit par le réseau"
-      : turn?.engine === "mlkit" || offline
-        ? "Prêt hors ligne"
-        : "";
+    : turn?.engine
+      ? ENGINE_LABELS[turn.engine]
+      : qualiteActive
+        ? "Traduction soignée"
+        : offline
+          ? "Prêt hors ligne"
+          : "";
 
   return (
     <SafeAreaProvider>
@@ -94,18 +102,34 @@ export default function App() {
           <View style={styles.rule} />
 
           <Pressable
+            onPress={() => setReglagesOuverts(true)}
+            disabled={active !== null}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Réglages de qualité"
+            style={({ pressed }) => [
+              styles.bouton,
+              qualiteActive && styles.boutonActif,
+              pressed && { opacity: 0.6 },
+              active !== null && { opacity: 0.3 },
+            ]}
+          >
+            <Text style={[styles.glyphe, qualiteActive && { color: theme.ok }]}>✦</Text>
+          </Pressable>
+
+          <Pressable
             onPress={swap}
             disabled={active !== null}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Échanger les deux langues"
             style={({ pressed }) => [
-              styles.swap,
+              styles.bouton,
               pressed && { opacity: 0.6 },
               active !== null && { opacity: 0.3 },
             ]}
           >
-            <Text style={styles.swapGlyph}>⇅</Text>
+            <Text style={styles.glyphe}>⇅</Text>
           </Pressable>
 
           <View style={styles.rule} />
@@ -125,10 +149,14 @@ export default function App() {
           onPickLanguage={() => setSheetFor("bottom")}
         />
 
-        {engineLabel !== "" && <Text style={styles.engine}>{engineLabel}</Text>}
+        {etat !== "" && <Text style={styles.etat}>{etat}</Text>}
 
         {error !== null && (
-          <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={styles.errorWrap}>
+          <Animated.View
+            entering={FadeIn.duration(150)}
+            exiting={FadeOut.duration(150)}
+            style={styles.errorWrap}
+          >
             <Pressable onPress={clearError} style={styles.error} accessibilityRole="button">
               <Text style={styles.errorText}>{error}</Text>
               <Text style={styles.errorClose}>✕</Text>
@@ -143,6 +171,14 @@ export default function App() {
           recognizable={recognizable}
           onPick={pick}
           onClose={() => setSheetFor(null)}
+        />
+
+        <SettingsSheet
+          visible={reglagesOuverts}
+          settings={settings}
+          qualiteActive={qualiteActive}
+          onChange={update}
+          onClose={() => setReglagesOuverts(false)}
         />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -160,7 +196,7 @@ const styles = StyleSheet.create({
   middle: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 4,
   },
   rule: {
@@ -168,7 +204,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: theme.border,
   },
-  swap: {
+  bouton: {
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -178,8 +214,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.border,
   },
-  swapGlyph: { color: theme.textDim, fontSize: 19 },
-  engine: {
+  boutonActif: { borderColor: theme.ok },
+  glyphe: { color: theme.textDim, fontSize: 19 },
+  etat: {
     position: "absolute",
     bottom: 2,
     alignSelf: "center",

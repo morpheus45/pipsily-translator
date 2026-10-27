@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "Traducteur Vocal",
-    "slug": "traducteur-vocal",
+    "name": "Pipsily Translator",
+    "slug": "pipsily-translator",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "traducteurvocal",
+    "scheme": "pipsily",
     "userInterfaceStyle": "dark",
     "android": {
-      "package": "fr.cedriclago.traducteurvocal",
+      "package": "fr.pipsily.translator",
       "versionCode": 1,
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -17,16 +17,29 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B0D12"
+      }
     },
     "ios": {
-      "bundleIdentifier": "fr.cedriclago.traducteurvocal",
+      "bundleIdentifier": "fr.pipsily.translator",
       "supportsTablet": true,
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true
       }
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0D12"
+        }
+      ],
       [
         "expo-speech-recognition",
         {
@@ -36,7 +49,14 @@
             "com.google.android.googlequicksearchbox"
           ]
         }
-      ]
-    ]
+      ],
+      "expo-secure-store"
+    ],
+    "icon": "./assets/icon.png",
+    "primaryColor": "#4DA6FF",
+    "description": "Traduction de conversation en face à face, à l'écrit et à l'oral, dans 59 langues.",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
   }
 }

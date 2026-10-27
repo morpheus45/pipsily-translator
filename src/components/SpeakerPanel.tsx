@@ -2,10 +2,10 @@ import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
-import type { Language } from "../languages";
-import { theme, type SideTheme } from "../theme";
-import type { Phase, Side, Turn } from "../useConversation";
-import { MicButton } from "./MicButton";
+import type { Language } from "../languages.ts";
+import { theme, type SideTheme } from "../theme.ts";
+import type { Phase, Side, Turn } from "../useConversation.ts";
+import { MicButton } from "./MicButton.tsx";
 import type { SharedValue } from "react-native-reanimated";
 
 /**

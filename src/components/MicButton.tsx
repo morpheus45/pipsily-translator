@@ -9,7 +9,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { curves, durations, theme, type SideTheme } from "../theme";
+import { curves, durations, theme, type SideTheme } from "../theme.ts";
 
 /**
  * Bouton micro.

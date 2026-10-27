@@ -1,4 +1,4 @@
-# Traducteur Vocal
+# Pipsily Translator
 
 Traduction de conversation en face à face, dans les deux sens, à l'écrit et à
 l'oral. Le téléphone se pose entre deux personnes : chacune a sa moitié
@@ -6,22 +6,65 @@ d'écran, sa langue et son micro. On parle, c'est transcrit, traduit, puis lu
 à voix haute de l'autre côté. La moitié haute est retournée à 180° pour être
 lue par la personne d'en face.
 
-C'est le principe du Vasco Translator Q1, sur un téléphone Android, sans
-abonnement et sans clé d'API.
+C'est le principe du Vasco Translator Q1, sur un téléphone Android.
 
-## Ce qu'il y a dedans
+## La qualité de traduction
 
-- **59 langues**, exactement celles que ML Kit sait traduire hors ligne.
-- **Fonctionne sans réseau.** Le modèle de chaque langue (~30 Mo) est
-  téléchargé une fois, puis conservé. C'est ce qui rend l'application utile
-  en voyage, là où le Vasco justifie sa carte SIM intégrée.
-- **Zéro coût, zéro clé.** Reconnaissance vocale et synthèse viennent des
-  moteurs déjà présents dans Android ; la traduction tourne sur l'appareil.
+C'est le point sur lequel l'application est construite, et il mérite d'être
+dit franchement : **il n'existe pas de traduction grammaticalement aboutie
+qui soit à la fois gratuite, hors ligne et instantanée.** L'application
+range donc quatre moteurs du meilleur au dernier recours, essaie dans
+l'ordre, et s'arrête au premier qui répond.
+
+| Moteur | Qualité | Réseau | Ce qu'il apporte |
+| --- | --- | --- | --- |
+| **Gemini** | la meilleure | oui, clé | Voit les échanges précédents, répare les mots mal entendus, tient le registre |
+| **DeepL** | très bonne | oui, clé | Fidélité et syntaxe ; le contexte n'est pas facturé |
+| **ML Kit** | correcte | non | Hors ligne, instantané, 59 langues |
+| Secours | faible | oui | Sans clé, pour ne jamais rester muet |
+
+Sans clé, l'application fonctionne : la traduction vient du modèle embarqué,
+les mots sont justes, mais la syntaxe reste approximative et le registre
+varie d'une phrase à l'autre. **Avec une clé, la différence est nette.**
+
+### Obtenir une clé (gratuit)
+
+Dans l'application : bouton **✦** au centre de l'écran.
+
+- **Gemini** — [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Palier gratuit généreux.
+- **DeepL** — [deepl.com/pro-api](https://www.deepl.com/pro-api). 500 000 caractères par mois gratuits.
+
+Une seule suffit. Si les deux sont renseignées, Gemini passe en premier.
+Les clés sont rangées dans le coffre chiffré d'Android.
+
+### Ce qui fait réellement la différence
+
+Trois leviers, dans l'ordre d'importance :
+
+1. **Le contexte.** Les six derniers échanges sont transmis au moteur. Sans
+   eux, « il est où ? » est intraduisible correctement, et le tutoiement
+   change au milieu de la conversation. C'est le gain le plus important, et
+   il ne coûte rien : DeepL ne facture pas le contexte, et pour Gemini
+   c'est quelques dizaines de mots.
+2. **La réparation de la dictée.** La reconnaissance vocale rend du texte
+   sans ponctuation, avec des mots mal entendus. Le moteur est explicitement
+   chargé de les corriger avant de traduire, en s'appuyant sur le contexte.
+3. **Le registre.** Réglable : suivre le locuteur, vouvoyer, ou tutoyer. Il
+   reste constant sur toute la conversation.
+
+Le contexte n'est gardé qu'en mémoire et repart de zéro à chaque changement
+de langue. Rien n'est écrit sur le disque.
+
+## Ce qu'il y a d'autre
+
+- **59 langues**, celles que ML Kit sait traduire hors ligne.
+- **Fonctionne sans réseau** une fois les modèles téléchargés (~30 Mo par
+  langue), avec le moteur embarqué.
 - **Affichage pendant la parole.** Le texte apparaît au fur et à mesure, et
-  sa traduction suit, avant même la fin de la phrase.
-- **Repli automatique.** Si la traduction sur l'appareil n'est pas
-  disponible, un service réseau sans clé prend le relais. L'application ne
-  reste jamais muette, et l'écran indique toujours d'où vient la traduction.
+  sa traduction suit, avant la fin de la phrase. Seul le moteur embarqué
+  travaille à ce moment-là : appeler une API à chaque mot dicté serait lent
+  et coûteux.
+- L'écran indique toujours quel moteur a produit la traduction affichée.
 
 ## Construire l'APK
 
@@ -34,26 +77,24 @@ npx eas login            # compte Expo gratuit
 npm run build:apk        # APK installable, profil "preview"
 ```
 
-EAS renvoie un lien de téléchargement à ouvrir depuis le téléphone.
-
-Pour le Play Store, `npm run build:play` produit un `.aab` à la place.
+EAS renvoie un lien de téléchargement à ouvrir depuis le téléphone. Pour le
+Play Store, `npm run build:play` produit un `.aab`.
 
 ### En local, si tu préfères
 
-Il faut alors un JDK 17 et le SDK Android (`ANDROID_HOME` défini) :
+Il faut un JDK 17 et le SDK Android (`ANDROID_HOME` défini) :
 
 ```bash
-npm run android          # compile et installe sur l'appareil branché
+npm run android
 ```
 
 ### Développement au quotidien
 
-L'application utilise des modules natifs, donc Expo Go ne suffit pas. Il faut
-un *development build*, une fois :
+L'application utilise des modules natifs, donc Expo Go ne suffit pas :
 
 ```bash
 npx eas build --profile development --platform android
-npm start                # recharge le code à chaud dans ce build
+npm start
 ```
 
 ## Organisation du code
@@ -61,27 +102,25 @@ npm start                # recharge le code à chaud dans ce build
 | Fichier | Rôle |
 | --- | --- |
 | `App.tsx` | Les deux panneaux, la barre centrale, le bandeau d'erreur |
-| `src/useConversation.ts` | La machine à états d'un tour de parole : écouter → transcrire → traduire → dire |
-| `src/translation.ts` | Les deux moteurs de traduction et le choix entre eux |
+| `src/useConversation.ts` | Un tour de parole : écouter → transcrire → traduire → dire |
+| `src/engines/` | Les quatre moteurs et la cascade entre eux |
+| `src/settings.ts` | Clés d'API (coffre chiffré) et préférences |
 | `src/languages.ts` | Les 59 langues et leurs trois systèmes de codes |
-| `src/components/SpeakerPanel.tsx` | Une moitié d'écran |
-| `src/components/MicButton.tsx` | Le bouton micro, son halo d'écoute et son anneau de volume |
-| `src/components/LanguageSheet.tsx` | Le choix de la langue |
-| `tests/` | Les tests de la table de langues et du choix de moteur |
+| `src/components/` | Panneau, bouton micro, choix de langue, réglages |
+| `assets/source/` | Le logo en SVG, et le script qui en dérive les PNG |
+| `tests/` | Table de langues et cascade de moteurs |
 
 ### Trois décisions qui expliquent le reste
 
 **Un seul hook de conversation, à la racine.** Le module de reconnaissance
-vocale est un singleton natif. Deux instances du hook recevraient chacune
-tous les événements et se marcheraient dessus ; `useConversation` est donc
-instancié une seule fois et sait quel côté parle.
+vocale est un singleton natif. Deux instances recevraient chacune tous les
+événements et se marcheraient dessus.
 
 **La synthèse est coupée avant d'ouvrir le micro.** Sans cela, le micro
 entend la voix de synthèse et transcrit la traduction qu'il vient de lire.
 
 **Le niveau sonore ne passe jamais par un état React.** Il change dix fois
-par seconde ; il vit dans une valeur partagée Reanimated, sur le thread UI,
-et ne provoque aucun rendu.
+par seconde ; il vit dans une valeur partagée Reanimated, sur le thread UI.
 
 ### Les codes de langue, le piège principal
 
@@ -90,71 +129,81 @@ Trois systèmes cohabitent et ne se recouvrent pas :
 | Usage | Format | Norvégien | Tagalog |
 | --- | --- | --- | --- |
 | Traduction (ML Kit) | ISO 639-1 | `no` | `tl` |
-| Reconnaissance vocale | BCP-47 | `nb-NO` | `fil-PH` |
-| Synthèse vocale | BCP-47 | `nb-NO` | `fil-PH` |
+| Reconnaissance et synthèse vocales | BCP-47 | `nb-NO` | `fil-PH` |
 
-`src/languages.ts` porte les trois pour chaque langue. Le champ de
-traduction est typé sur l'union exacte du module ML Kit, donc une erreur de
-code est détectée à la compilation, pas sur le téléphone.
+DeepL en ajoute un quatrième (`NB`, `EN-US`, `PT-BR`…), d'où la table de
+correspondance dans `src/engines/deepl.ts`.
+
+Le champ de traduction est typé sur l'union exacte du module ML Kit : une
+erreur de code est détectée à la compilation, pas sur le téléphone.
+
+## Le logo
+
+Une bulle de parole partagée en deux couleurs : une conversation, deux
+langues. Dessinée en SVG, géométrie calculée, et déclinée en PNG par
+`assets/source/` — lisible jusqu'à 48 px, et le masque circulaire d'Android
+ne rogne rien d'essentiel.
 
 ## Vérifier
 
 ```bash
 npm run typecheck    # application + tests
-npm test             # 14 tests, sans téléphone ni émulateur
+npm test             # 19 tests, sans téléphone ni émulateur
 npx expo-doctor      # cohérence du projet Expo
 ```
 
 Les tests portent sur les deux endroits où une erreur serait invisible
 jusqu'à l'usage réel :
 
-- **La table des langues** — trois systèmes de codes qui ne se recouvrent
-  pas ; une faute ne se verrait qu'au moment où quelqu'un choisit la langue
-  concernée.
-- **Le choix du moteur de traduction** — tant qu'il y a du réseau, un moteur
-  hors ligne défaillant passe inaperçu ; et à l'inverse, appeler le service
-  réseau sur les résultats partiels viderait le quota en quelques secondes
-  de dictée.
+- **La table des langues** — trois systèmes de codes ; une faute ne se
+  verrait qu'au moment où quelqu'un choisit la langue concernée.
+- **La cascade de moteurs** — tant qu'un moteur quelconque répond, l'écran
+  affiche une traduction et rien ne signale qu'on est tombé deux crans plus
+  bas que prévu.
 
 ## État de vérification
 
 Vérifié ici :
 
 - TypeScript compile sans erreur, application et tests.
-- Les 14 tests passent.
+- Les 19 tests passent.
 - `npx expo-doctor` : 20 contrôles sur 20.
-- Le projet natif Android se génère, et le manifeste contient bien
-  `RECORD_AUDIO` ainsi que la déclaration `queries` pour
-  `android.speech.RecognitionService` — sans elle, la reconnaissance échoue
-  silencieusement sur Android 11 et au-delà.
-- Les permissions superflues ajoutées par défaut (stockage externe, fenêtre
-  système) sont explicitement retirées.
-- Les modules natifs sont bien pris par l'autolinking.
+- **Metro bundle l'application entière** (997 modules) : tout le graphe
+  d'imports se résout réellement.
+- Le projet natif se génère, avec le nom et les icônes attendus, et le
+  manifeste contient la déclaration `queries` pour `RecognitionService` —
+  sans elle, la reconnaissance échoue silencieusement sur Android 11+.
+- Les permissions superflues ajoutées par défaut sont explicitement retirées :
+  il ne reste que `RECORD_AUDIO`, `INTERNET` et `VIBRATE`.
 
-**Pas encore vérifié, parce que cela demande un téléphone :** la qualité
-réelle de la reconnaissance, le téléchargement des modèles de langue, et le
-ressenti des animations. Une animation se juge sur un build de production,
-sur l'appareil le plus lent visé — pas en émulateur.
+**Pas encore vérifié, parce que cela demande un téléphone et une clé :** la
+qualité réelle des traductions, les réponses des API, le téléchargement des
+modèles, et le ressenti des animations — qui se juge sur un build de
+production, sur l'appareil le plus lent visé.
 
 À essayer en premier sur l'appareil :
 
-1. Une phrase longue avec une hésitation au milieu : le micro ne doit pas
-   couper trop tôt (réglé à 1,8 s de silence toléré).
-2. Appuyer sur l'autre micro pendant que la voix de synthèse parle : elle
-   doit se taire immédiatement, sans se faire transcrire.
-3. Mode avion après avoir téléchargé une paire de langues : la traduction
-   doit continuer de fonctionner.
-4. Une langue sans reconnaissance vocale installée : le message doit être
-   clair, pas un code d'erreur.
+1. Sans clé puis avec une clé, la même phrase un peu tordue (« je lui ai dit
+   qu'il fallait qu'on y aille »). La différence doit sauter aux yeux.
+2. Deux phrases qui s'enchaînent, la seconde avec un pronom (« il est où ? »).
+   Le contexte doit faire son travail.
+3. Une phrase longue avec une hésitation au milieu : le micro ne doit pas
+   couper trop tôt (1,8 s de silence toléré).
+4. Appuyer sur l'autre micro pendant que la voix parle : elle doit se taire
+   immédiatement, sans se faire transcrire.
+5. Mode avion après téléchargement d'une paire : la traduction doit
+   continuer, avec la mention « Hors ligne ».
 
 ## Limites connues
 
 - La reconnaissance vocale passe par le moteur Google d'Android. Selon
-  l'appareil et la langue, elle peut demander le réseau même quand la
+  l'appareil et la langue, elle peut exiger le réseau même quand la
   traduction, elle, fonctionne hors ligne.
-- Les modèles de langue se téléchargent sans attendre le Wi-Fi. Environ
+- DeepL ne couvre qu'une trentaine des 59 langues ; au-delà, il est ignoré
+  au profit du moteur suivant.
+- Les modèles hors ligne se téléchargent sans attendre le Wi-Fi. Environ
   30 Mo par langue, à savoir en itinérance.
 - `npm audit` signale des alertes sur `zod`, par l'outillage de
-  développement d'Expo (`@expo/cli`). Rien de cela n'entre dans l'APK.
-- Pas de traduction par photo ni d'historique : volontairement hors de cette
-  première version.
+  développement d'Expo. Rien de cela n'entre dans l'APK.
+- Pas de traduction par photo ni d'historique consultable : hors périmètre
+  de cette version.
