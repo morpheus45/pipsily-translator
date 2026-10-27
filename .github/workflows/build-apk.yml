@@ -1,0 +1,156 @@
+name: 📦 Build & Release APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App.tsx'
+      - 'index.ts'
+      - 'src/**'
+      - 'assets/**'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Compiler et publier PipsilyTranslator.apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      # ─── 1. Checkout ────────────────────────────────────────────────
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # ─── 2. Node ────────────────────────────────────────────────────
+      - name: 🟢 Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # ─── 3. Java 17 ─────────────────────────────────────────────────
+      - name: ☕ Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      # ─── 4. Dépendances ─────────────────────────────────────────────
+      - name: 📦 npm ci
+        run: npm ci
+
+      # ─── 5. Garde-fous ──────────────────────────────────────────────
+      # Un APK qui ne compile pas en TypeScript ou dont la table de
+      # langues est fausse ne se verrait qu'une fois sur le téléphone.
+      - name: 🔍 Typecheck et tests
+        run: |
+          npm run typecheck
+          npm test
+
+      # ─── 6. Lire la version depuis app.json ─────────────────────────
+      - name: 📖 Lire versionCode et versionName
+        id: ver
+        run: |
+          CODE=$(node -p "require('./app.json').expo.android.versionCode")
+          NAME=$(node -p "require('./app.json').expo.version")
+          echo "code=$CODE" >> $GITHUB_OUTPUT
+          echo "name=$NAME" >> $GITHUB_OUTPUT
+          echo "➜ versionCode=$CODE  versionName=$NAME"
+
+      # ─── 7. Générer le projet natif ─────────────────────────────────
+      # android/ est dans .gitignore : c'est expo prebuild qui le produit,
+      # à partir de app.json. C'est la différence avec un projet Android
+      # natif, dont le dossier Gradle est commité tel quel.
+      - name: 🏗️ expo prebuild
+        run: npx expo prebuild --platform android --no-install
+
+      # ─── 8. Keystore ────────────────────────────────────────────────
+      # Avec le secret KEYSTORE_BASE64 → signature stable : les mises à
+      # jour s'installent par-dessus la version précédente.
+      # Sans lui → keystore jetable, l'APK s'installe mais il faudra
+      # désinstaller avant de poser le build suivant.
+      - name: 🔑 Préparer le keystore
+        id: ks
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/release.jks
+            echo "stable=true" >> $GITHUB_OUTPUT
+            echo "✅ Keystore fourni → signature stable"
+          else
+            keytool -genkeypair -v \
+              -keystore /tmp/release.jks \
+              -alias pipsily \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass pipsily -keypass pipsily \
+              -dname "CN=Pipsily Translator, OU=Pipsily, O=Pipsily, L=Paris, C=FR"
+            echo "stable=false" >> $GITHUB_OUTPUT
+            echo "⚠️  Pas de KEYSTORE_BASE64 → keystore jetable pour ce build"
+          fi
+
+      # ─── 9. Build de l'APK ──────────────────────────────────────────
+      # Toujours assembleRelease : un APK debug React Native va chercher
+      # le bundle JavaScript sur un serveur Metro et ne démarre donc pas
+      # tout seul sur un téléphone.
+      - name: 🔨 Build APK release
+        working-directory: android
+        env:
+          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD || 'pipsily' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'pipsily' }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD || 'pipsily' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file=/tmp/release.jks \
+            -Pandroid.injected.signing.store.password="$STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+          cp app/build/outputs/apk/release/app-release.apk ../PipsilyTranslator.apk
+          ls -lh ../PipsilyTranslator.apk
+
+      # ─── 10. Publier la Release GitHub ──────────────────────────────
+      - name: 🚀 Publier la Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.code }}
+          name: "Pipsily Translator v${{ steps.ver.outputs.name }}"
+          draft: false
+          prerelease: false
+          body: |
+            ## Pipsily Translator v${{ steps.ver.outputs.name }}
+
+            Traduction de conversation en face à face, à l'écrit et à
+            l'oral, dans 59 langues.
+
+            ### Installation
+            1. Téléchargez `PipsilyTranslator.apk` depuis le téléphone
+            2. Activez **Sources inconnues** dans les Paramètres Android
+            3. Ouvrez le fichier pour installer
+
+            ### Au premier lancement
+            L'application fonctionne sans clé d'API : la traduction vient
+            du modèle embarqué. Pour une syntaxe et un registre nettement
+            meilleurs, ajoutez une clé Gemini ou DeepL via le bouton ✦ au
+            centre de l'écran.
+
+            > Build ${{ github.sha }} · ${{ github.event_name }}
+          files: PipsilyTranslator.apk
+          make_latest: true
+
+      # ─── 11. Garder l'APK même si la Release échoue ─────────────────
+      - name: 📎 Artefact de secours
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PipsilyTranslator-apk
+          path: PipsilyTranslator.apk
+          if-no-files-found: ignore
