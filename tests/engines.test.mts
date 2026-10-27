@@ -19,7 +19,6 @@ let appels: string[] = [];
 let mlkitRepond = true;
 let geminiRepond: string | null = "Gemini";
 let deeplRepond: string | null = "DeepL";
-let mymemoryRepond: string | null = "Secours";
 /** Play Services en cours de mise à jour : le gestionnaire de modèles lève. */
 let gestionnaireCasse = false;
 
@@ -85,9 +84,10 @@ const fauxFetch = (async (url: string) => {
     return reponse({ translations: [{ text: deeplRepond }] });
   }
 
-  appels.push("mymemory");
-  if (mymemoryRepond === null) return reponse({}, false, 500);
-  return reponse({ responseStatus: 200, responseData: { translatedText: mymemoryRepond } });
+  // Aucun autre service n'est censé être appelé : la cascade s'arrête à
+  // l'embarqué depuis le retrait du moteur de dernier recours.
+  appels.push("inattendu");
+  return reponse({}, false, 404);
 }) as unknown as typeof fetch;
 
 globalThis.fetch = fauxFetch;
@@ -135,7 +135,6 @@ beforeEach(async () => {
   mlkitRepond = true;
   geminiRepond = "Gemini";
   deeplRepond = "DeepL";
-  mymemoryRepond = "Secours";
   gestionnaireCasse = false;
   viderCache();
 });
@@ -170,15 +169,20 @@ test("si le meilleur moteur échoue, le suivant prend le relais, dans l'ordre", 
   assert.deepEqual(appels, ["gemini", "deepl"]);
 });
 
-test("la cascade descend jusqu'au dernier recours", async () => {
+test("quand aucun moteur ne répond, rien n'est inventé", async () => {
+  // Il y avait ici un moteur de dernier recours sans clé. Il rendait
+  // « Kids are fine » pour « bonjour comment allez-vous » : une phrase
+  // confiante et fausse, lue à voix haute à un inconnu. Mieux vaut que
+  // l'écran dise franchement qu'il n'a pas pu traduire.
   geminiRepond = null;
   deeplRepond = null;
   mlkitRepond = false;
 
   const r = await translate(demande(), AVEC_CLES);
 
-  assert.equal(r.engine, "mymemory");
-  assert.deepEqual(appels, ["gemini", "deepl", "mlkit", "mymemory"]);
+  assert.equal(r.text, "", "aucune traduction ne doit sortir");
+  assert.equal(r.engine, null);
+  assert.deepEqual(appels, ["gemini", "deepl", "mlkit"], "et aucun service de secours");
 });
 
 test("sans aucune clé, on part directement sur l'embarqué", async () => {
@@ -201,7 +205,7 @@ test("pendant la dictée, seul l'embarqué répond", async () => {
   assert.equal(r.engine, "mlkit");
   assert.ok(!appels.includes("gemini"), "une API payante par mot dicté serait absurde");
   assert.ok(!appels.includes("deepl"));
-  assert.ok(!appels.includes("mymemory"));
+  assert.ok(!appels.includes("inattendu"));
 });
 
 test("une dictée dont l'embarqué ne veut pas ne bascule pas sur le réseau", async () => {
@@ -347,7 +351,6 @@ test("le mot à mot n'entre jamais en mémoire", async () => {
 
   viderCache();
   mlkitRepond = false;
-  mymemoryRepond = null;
 
   const ensuite = await translate({ ...phrase }, SANS_CLE);
 

@@ -9,6 +9,7 @@ import {
 
 import type { Language } from "./languages.ts";
 import {
+  dernierEchecGemini,
   dernierEchecMlkit,
   translate,
   type EchecMlkit,
@@ -38,7 +39,13 @@ function echecTraduction(config: EngineConfig, echec: EchecMlkit | null): string
     return "Le traducteur embarqué est absent de cette version. Ajoute une clé pour traduire.";
   }
   if (config.geminiKey || config.deeplKey) {
-    return "Le service de traduction n'a pas répondu. Vérifie le réseau, ou télécharge les modèles hors ligne.";
+    // Le motif exact plutôt qu'« il n'a pas répondu » : une clé refusée,
+    // un modèle inconnu et un quota épuisé appellent trois gestes
+    // différents, et seul le premier mot de la cause les distingue.
+    const motif = dernierEchecGemini();
+    return motif
+      ? `Le service de traduction a refusé l'appel — ${motif}`
+      : "Le service de traduction n'a pas répondu. Vérifie le réseau.";
   }
   if (echec === "modele") {
     return "Modèles hors ligne absents et aucune clé configurée. Appuie sur ✦ pour les télécharger.";

@@ -2,7 +2,6 @@ import { deeplEngine } from "./deepl.ts";
 import { geminiEngine, MODELE_PAR_DEFAUT } from "./gemini.ts";
 import { memoireEngine, memoriser } from "./memoire.ts";
 import { mlkitEngine } from "./mlkit.ts";
-import { mymemoryEngine } from "./mymemory.ts";
 import {
   trivial,
   type Engine,
@@ -61,8 +60,8 @@ function chaine(config: EngineConfig): Engine[] {
   // n'aurait donné que du mot à mot. En mode hors ligne d'abord elle
   // passe devant l'embarqué, étant à la fois locale et meilleure.
   return config.offlineFirst
-    ? [memoireEngine, mlkitEngine, gemini, deepl, mymemoryEngine]
-    : [gemini, deepl, memoireEngine, mlkitEngine, mymemoryEngine];
+    ? [memoireEngine, mlkitEngine, gemini, deepl]
+    : [gemini, deepl, memoireEngine, mlkitEngine];
 }
 
 /** Pendant la dictée, la même phrase partielle revient plusieurs fois. */
@@ -117,7 +116,8 @@ export async function translate(
     return resultat;
   }
 
-  return { text: "", engine: "mymemory" };
+  // Aucun moteur n'a pu traduire. L'appelant doit le dire, pas inventer.
+  return { text: "", engine: null };
 }
 
 /** Quel moteur traitera cette requête, sans la lancer. Sert à l'affichage. */

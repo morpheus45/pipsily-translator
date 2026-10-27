@@ -8,14 +8,13 @@ import type { Language } from "../languages.ts";
  * phrase naturelle et tient le registre ; le traducteur embarqué rend une
  * suite de mots corrects sans vraie syntaxe.
  */
-export type EngineId = "gemini" | "deepl" | "memoire" | "mlkit" | "mymemory";
+export type EngineId = "gemini" | "deepl" | "memoire" | "mlkit";
 
 export const ENGINE_LABELS: Record<EngineId, string> = {
   gemini: "Gemini",
   deepl: "DeepL",
   memoire: "Mémoire",
   mlkit: "Hors ligne",
-  mymemory: "Secours",
 };
 
 /**
@@ -35,7 +34,6 @@ export const ENGINE_QUALITY: Record<EngineId, Qualite> = {
   // celle du moteur qui l'a remplie, pas celle d'un modèle embarqué.
   memoire: "soignee",
   mlkit: "approximative",
-  mymemory: "approximative",
 };
 
 /** Niveau de langue demandé au moteur. */
@@ -70,7 +68,16 @@ export type TranslationRequest = {
 
 export type TranslationResult = {
   text: string;
-  engine: EngineId;
+  /**
+   * Nul quand rien n'a pu traduire.
+   *
+   * Il y avait autrefois un moteur de dernier recours sans clé, gardé pour
+   * ne jamais laisser l'écran vide. Il rendait « Kids are fine » pour
+   * « bonjour comment allez-vous » : une phrase confiante et fausse, lue à
+   * voix haute à un inconnu. Un écran qui dit franchement qu'il n'a pas pu
+   * traduire vaut mieux que cela.
+   */
+  engine: EngineId | null;
 };
 
 export type Engine = {

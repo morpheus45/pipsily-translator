@@ -22,11 +22,18 @@ l'ordre, et s'arrête au premier qui répond.
 | **DeepL** | très bonne | oui, clé | Fidélité et syntaxe ; le contexte n'est pas facturé |
 | **Mémoire** | celle du moteur qui l'a remplie | non | Ressort hors réseau une phrase déjà bien traduite |
 | **ML Kit** | correcte | non | Hors ligne, instantané, 59 langues |
-| Secours | faible | oui | Sans clé, pour ne jamais rester muet |
 
 Sans clé, l'application fonctionne : la traduction vient du modèle embarqué,
 les mots sont justes, mais la syntaxe reste approximative et le registre
 varie d'une phrase à l'autre. **Avec une clé, la différence est nette.**
+
+Il y avait un cinquième moteur, un service réseau sans clé, en dernier
+recours « pour ne jamais rester muet ». Il a été retiré après essai sur
+l'appareil : il rendait « Kids are fine » pour « bonjour comment
+allez-vous ». Une phrase confiante et fausse, lue à voix haute à un
+inconnu, fait plus de dégâts qu'un écran qui dit franchement n'avoir pas
+pu traduire. **Quand aucun moteur ne répond, l'application le dit et se
+tait.**
 
 ### Obtenir une clé (gratuit)
 
