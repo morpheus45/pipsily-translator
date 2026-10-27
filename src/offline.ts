@@ -53,6 +53,14 @@ export type Offline = {
   pret: boolean;
   briques: Brique[];
   occupe: boolean;
+  /**
+   * Un téléchargement a été tenté et les modèles manquent toujours.
+   *
+   * Sans ce drapeau, l'examen qui suit la tentative réécrivait « échec »
+   * en « à télécharger » : l'échec disparaissait avant d'être lu, et le
+   * bouton paraissait ne rien faire du tout.
+   */
+  echoue: boolean;
   /** Le pack de reconnaissance de cette langue est installé. */
   paroleInstallee: (langue: Language) => boolean;
   /** Lance ce qui manque, et réévalue ensuite. */
@@ -100,12 +108,15 @@ export function useOffline(top: Language, bottom: Language): Offline {
   const [parole, setParole] = useState<EtatBrique>("inconnu");
   const [voix, setVoix] = useState<EtatBrique>("inconnu");
   const [occupe, setOccupe] = useState(false);
+  const [echoue, setEchoue] = useState(false);
 
   /** Locales de dictée installées, pour `requiresOnDeviceRecognition`. */
   const installees = useRef<string[] | null>(null);
 
   /** Jeton de paire : jette les résultats qui portent sur l'ancienne. */
   const jeton = useRef(0);
+  /** Lisible depuis `examiner`, qui ne doit pas dépendre de l'état React. */
+  const echoueRef = useRef(false);
 
   const examiner = useCallback(async () => {
     const mien = ++jeton.current;
@@ -116,7 +127,17 @@ export function useOffline(top: Language, bottom: Language): Offline {
       if (garde()) setTraduction("indisponible");
     } else {
       const presente = await paireHorsLigne(top, bottom);
-      if (garde()) setTraduction(presente ? "pret" : "manquant");
+      if (garde()) {
+        if (presente) {
+          setTraduction("pret");
+          setEchoue(false);
+        } else {
+          // « manquant » tant qu'on n'a rien tenté ; « echec » après une
+          // tentative infructueuse, pour que l'utilisateur sache que le
+          // bouton a bien agi et que c'est le téléchargement qui a raté.
+          setTraduction(echoueRef.current ? "echec" : "manquant");
+        }
+      }
     }
 
     // --- Parole ---
@@ -157,14 +178,15 @@ export function useOffline(top: Language, bottom: Language): Offline {
       // --- Modèles de traduction ---
       if (mlkitDisponible() && traduction !== "pret") {
         setTraduction("encours");
-        // Les deux sens : ML Kit range un modèle par langue, mais passer
-        // par les deux garantit que chacun est bien descendu.
-        const ok = await Promise.all([
-          prechargerPaire(top, bottom),
-          prechargerPaire(bottom, top),
-        ]);
+        // Séquentiel, pas en parallèle : ML Kit range un modèle par langue
+        // et deux téléchargements simultanés sur la même paire se gênent.
+        const aller = await prechargerPaire(top, bottom);
+        const retour = await prechargerPaire(bottom, top);
+        const ok = aller && retour;
+        echoueRef.current = !ok;
         if (jeton.current === mien) {
-          setTraduction(ok.every(Boolean) ? "pret" : "echec");
+          setEchoue(!ok);
+          setTraduction(ok ? "pret" : "echec");
         }
       }
 
@@ -215,6 +237,7 @@ export function useOffline(top: Language, bottom: Language): Offline {
     pret: traduction === "pret" && parole === "pret",
     briques,
     occupe,
+    echoue,
     paroleInstallee,
     preparer,
   };

@@ -232,14 +232,36 @@ export function SettingsSheet({
                 ? "Tout est sur l'appareil"
                 : offline.occupe
                   ? "Téléchargement en cours…"
-                  : "Télécharger pour cette paire"}
+                  : offline.echoue
+                    ? "Réessayer le téléchargement"
+                    : "Télécharger pour cette paire"}
             </Text>
           </Pressable>
 
-          <Text style={styles.note}>
-            Compte environ 30 Mo par langue de traduction. À faire une fois, en
-            Wi-Fi de préférence : ensuite la paire fonctionne en avion.
-          </Text>
+          {offline.echoue ? (
+            <View style={styles.alerte}>
+              <Text style={styles.alerteTitre}>
+                Le téléchargement n'a pas abouti
+              </Text>
+              <Text style={styles.alerteTexte}>
+                Les modèles passent par les services Google Play, et c'est
+                souvent là que ça coince. À vérifier, dans cet ordre :
+                {"\n\n"}1. Être en Wi-Fi, puis réessayer.
+                {"\n"}2. Services Google Play à jour, dans le Play Store.
+                {"\n"}3. Retirer les restrictions de données en arrière-plan
+                et d'économie de batterie pour Pipsily Translator.
+                {"\n\n"}Si rien n'y fait, cet appareil ne saura pas traduire
+                hors réseau. L'application reste pleinement utilisable avec une
+                clé Gemini, et la mémoire ci-dessous prendra le relais sur les
+                phrases déjà rencontrées.
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.note}>
+              Compte environ 30 Mo par langue de traduction. À faire une fois, en
+              Wi-Fi de préférence : ensuite la paire fonctionne en avion.
+            </Text>
+          )}
 
           <View style={styles.brique}>
             <View
@@ -419,6 +441,17 @@ const styles = StyleSheet.create({
   boutonTexte: { color: theme.bg, fontSize: 15, fontWeight: "700" },
   // Sur fond sombre, le texte sombre du bouton actif disparaîtrait.
   boutonTexteInerte: { color: theme.textDim },
+
+  alerte: {
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: "rgba(242, 85, 90, 0.08)",
+    borderWidth: 1,
+    borderColor: theme.danger,
+  },
+  alerteTitre: { color: theme.text, fontSize: 14, fontWeight: "700", marginBottom: 7 },
+  alerteTexte: { color: theme.textDim, fontSize: 13, lineHeight: 19 },
   option: {
     flexDirection: "row",
     alignItems: "center",
