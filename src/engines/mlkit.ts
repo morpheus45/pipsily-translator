@@ -9,59 +9,103 @@ import type { Engine } from "./types.ts";
  * traduire pendant qu'on parle. En contrepartie, c'est un petit modèle
  * phrase à phrase : il rend des mots justes mais une syntaxe approximative
  * et ignore le registre. Il sert de filet, pas de référence.
+ *
+ * C'est aussi la brique dont dépend tout l'usage hors ligne, d'où le soin
+ * mis ici à distinguer les échecs : un modèle absent se télécharge, un
+ * module natif manquant ne se répare pas. Les confondre condamnait le
+ * moteur pour toute la session dès le premier incident réseau.
  */
 
-/** Mis à false si le module natif manque : inutile d'insister. */
-let utilisable: boolean | null = null;
+/**
+ * Le module natif est-il réellement là ?
+ *
+ * Seule panne définitive : le binaire n'est pas dans l'APK. Tout le reste
+ * — modèle absent, réseau coupé, Play Services en cours de mise à jour —
+ * est passager et ne doit jamais désactiver le moteur.
+ */
+const moduleAbsent = typeof ExpoMlkitTranslationModule?.translate !== "function";
+
+/** Pourquoi la dernière tentative a échoué. Sert à l'afficher à l'écran. */
+export type EchecMlkit = "module" | "modele" | "inconnu";
+
+let dernierEchec: EchecMlkit | null = null;
+
+export function dernierEchecMlkit(): EchecMlkit | null {
+  return dernierEchec;
+}
 
 export async function traduireHorsLigne(
   text: string,
   from: Language,
   to: Language,
 ): Promise<string | null> {
-  if (utilisable === false) return null;
+  if (moduleAbsent) {
+    dernierEchec = "module";
+    return null;
+  }
 
   try {
-    // Le module télécharge le modèle manquant avant de traduire.
+    // Le module appelle downloadModelIfNeeded() : le modèle manquant est
+    // téléchargé avant la traduction, ce qui demande le réseau une fois.
     const traduit = await ExpoMlkitTranslationModule.translate(text, from.mlkit, to.mlkit);
-    if (typeof traduit !== "string" || traduit.length === 0) return null;
-    utilisable = true;
+    if (typeof traduit !== "string" || traduit.length === 0) {
+      dernierEchec = "inconnu";
+      return null;
+    }
+    dernierEchec = null;
     return traduit;
   } catch {
-    // Souvent temporaire : modèle en cours de téléchargement, ou première
-    // utilisation sans réseau. On ne condamne pas le moteur pour autant.
+    // Le cas de loin le plus courant : le modèle n'est pas sur l'appareil
+    // et le téléchargement n'a pas abouti. Passager, donc on n'invalide
+    // surtout pas le moteur.
+    dernierEchec = "modele";
     return null;
   }
 }
 
 export const mlkitEngine: Engine = {
   id: "mlkit",
-  available: () => utilisable !== false,
+  available: () => !moduleAbsent,
   translate: (request) => traduireHorsLigne(request.text, request.from, request.to),
 };
 
-/** Les deux langues sont-elles déjà téléchargées ? */
-export async function paireHorsLigne(from: Language, to: Language): Promise<boolean> {
-  if (from.mlkit === to.mlkit) return true;
+/** Le module natif est-il utilisable sur cet appareil ? */
+export function mlkitDisponible(): boolean {
+  return !moduleAbsent;
+}
+
+/** Ce modèle de langue est-il déjà sur l'appareil ? */
+export async function modelePresent(langue: Language): Promise<boolean> {
+  if (moduleAbsent) return false;
   try {
-    const [a, b] = await Promise.all([
-      ExpoMlkitTranslationModule.hasDownloadedModel(from.mlkit),
-      ExpoMlkitTranslationModule.hasDownloadedModel(to.mlkit),
-    ]);
-    return a && b;
+    return await ExpoMlkitTranslationModule.hasDownloadedModel(langue.mlkit);
   } catch {
-    utilisable = false;
+    // Gestionnaire de modèles indisponible : on l'ignore pour cette fois.
+    // Le condamner ici rendait l'application inutilisable hors ligne après
+    // un simple hoquet de Play Services.
     return false;
   }
 }
 
+/** Les deux langues sont-elles déjà téléchargées ? */
+export async function paireHorsLigne(from: Language, to: Language): Promise<boolean> {
+  if (from.mlkit === to.mlkit) return true;
+  const [a, b] = await Promise.all([modelePresent(from), modelePresent(to)]);
+  return a && b;
+}
+
 /**
- * Télécharge les modèles de la paire pour que la première phrase réelle
- * n'attende pas. Renvoie vrai si la paire est ensuite utilisable hors ligne.
+ * Télécharge les modèles de la paire.
+ *
+ * ML Kit n'expose pas de téléchargement explicite : une traduction à vide
+ * déclenche `downloadModelIfNeeded()`, qui ramène les deux modèles. On
+ * vérifie ensuite réellement leur présence plutôt que de se fier au
+ * résultat — un secours réseau aurait pu répondre à la place.
  */
 export async function prechargerPaire(from: Language, to: Language): Promise<boolean> {
   if (from.mlkit === to.mlkit) return true;
   if (await paireHorsLigne(from, to)) return true;
-  // Une traduction à vide suffit à déclencher le téléchargement.
-  return (await traduireHorsLigne("bonjour", from, to)) !== null;
+
+  await traduireHorsLigne("bonjour", from, to);
+  return paireHorsLigne(from, to);
 }

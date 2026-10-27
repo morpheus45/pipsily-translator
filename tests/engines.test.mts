@@ -20,6 +20,8 @@ let mlkitRepond = true;
 let geminiRepond: string | null = "Gemini";
 let deeplRepond: string | null = "DeepL";
 let mymemoryRepond: string | null = "Secours";
+/** Play Services en cours de mise à jour : le gestionnaire de modèles lève. */
+let gestionnaireCasse = false;
 
 mock.module("expo-mlkit-translation", {
   namedExports: {
@@ -29,7 +31,10 @@ mock.module("expo-mlkit-translation", {
         if (!mlkitRepond) throw new Error("indisponible");
         return `MLKit(${texte})`;
       },
-      hasDownloadedModel: async () => mlkitRepond,
+      hasDownloadedModel: async () => {
+        if (gestionnaireCasse) throw new Error("play services indisponible");
+        return mlkitRepond;
+      },
       getDownloadedModels: async () => [],
       identifyLanguage: async () => null,
     },
@@ -64,7 +69,7 @@ const fauxFetch = (async (url: string) => {
 
 globalThis.fetch = fauxFetch;
 
-const { translate, viderCache } = await import("../src/engines/index.ts");
+const { translate, viderCache, paireHorsLigne } = await import("../src/engines/index.ts");
 
 const AVEC_CLES: EngineConfig = {
   geminiKey: "cle-gemini",
@@ -102,7 +107,22 @@ beforeEach(() => {
   geminiRepond = "Gemini";
   deeplRepond = "DeepL";
   mymemoryRepond = "Secours";
+  gestionnaireCasse = false;
   viderCache();
+});
+
+test("un gestionnaire de modèles en panne ne condamne pas le traducteur embarqué", async () => {
+  // Le cas réel : Play Services se met à jour, l'interrogation des modèles
+  // lève une fois. L'ancien code en déduisait que le module natif était
+  // absent et désactivait l'embarqué pour toute la session — l'application
+  // devenait inutilisable hors ligne jusqu'au redémarrage.
+  gestionnaireCasse = true;
+  assert.equal(await paireHorsLigne(fr, en), false, "on ne peut rien affirmer pendant la panne");
+
+  gestionnaireCasse = false;
+  const r = await translate(demande(), SANS_CLE);
+
+  assert.equal(r.engine, "mlkit", "l'embarqué doit redevenir utilisable une fois l'incident passé");
 });
 
 test("avec une clé, le moteur de qualité passe avant l'embarqué", async () => {

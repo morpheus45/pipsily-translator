@@ -9,9 +9,9 @@ import {
 
 import type { Language } from "./languages.ts";
 import {
-  paireHorsLigne,
-  prechargerPaire,
+  dernierEchecMlkit,
   translate,
+  type EchecMlkit,
   type ContextLine,
   type EngineConfig,
   type EngineId,
@@ -25,6 +25,26 @@ import {
  * reconnaissance est un singleton natif : deux instances du hook recevraient
  * chacune tous les événements et se marcheraient dessus.
  */
+
+/**
+ * Pourquoi aucune traduction n'est sortie.
+ *
+ * L'ancien message unique — « ni clé, ni modèle, ni réseau » — laissait
+ * chercher laquelle des trois causes s'appliquait. Chacune appelle une
+ * action différente, et l'écran doit nommer la bonne.
+ */
+function echecTraduction(config: EngineConfig, echec: EchecMlkit | null): string {
+  if (echec === "module") {
+    return "Le traducteur embarqué est absent de cette version. Ajoute une clé pour traduire.";
+  }
+  if (config.geminiKey || config.deeplKey) {
+    return "Le service de traduction n'a pas répondu. Vérifie le réseau, ou télécharge les modèles hors ligne.";
+  }
+  if (echec === "modele") {
+    return "Modèles hors ligne absents et aucune clé configurée. Appuie sur ✦ pour les télécharger.";
+  }
+  return "Aucun moteur n'a pu traduire. Appuie sur ✦ pour télécharger les langues ou ajouter une clé.";
+}
 
 export type Side = "top" | "bottom";
 export type Phase = "idle" | "listening" | "translating" | "speaking";
@@ -61,10 +81,6 @@ export type Conversation = {
   error: string | null;
   /** Niveau sonore 0→1, sur le thread UI. Jamais dans un state React. */
   volume: SharedValue<number>;
-  /** Vrai pendant le téléchargement d'un modèle de langue hors ligne. */
-  preparing: boolean;
-  /** Les deux langues sont disponibles sans réseau. */
-  offline: boolean;
   listen: (side: Side) => Promise<void>;
   stop: () => void;
   replay: () => void;
@@ -75,13 +91,13 @@ export function useConversation(
   languageOf: Record<Side, Language>,
   config: EngineConfig,
   formality: Formality,
+  /** Le pack de dictée de cette langue est-il sur l'appareil ? */
+  paroleInstallee: (langue: Language) => boolean,
 ): Conversation {
   const [phase, setPhase] = useState<Phase>("idle");
   const [active, setActive] = useState<Side | null>(null);
   const [turn, setTurn] = useState<Turn | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState(false);
-  const [offline, setOffline] = useState(false);
 
   const volume = useSharedValue(0);
 
@@ -180,6 +196,10 @@ export function useConversation(
               ? { ...current, target: result.text, engine: result.engine }
               : current,
           );
+        }).catch(() => {
+          // L'aperçu n'est qu'un confort : son échec ne doit rien
+          // interrompre. La phrase complète retentera, et c'est elle qui
+          // signalera le problème si elle échoue à son tour.
         });
       }
       return;
@@ -206,7 +226,9 @@ export function useConversation(
 
       if (!result.text) {
         setPhase("idle");
-        setError("Aucun moteur n'a pu traduire : ni clé configurée, ni modèle hors ligne, ni réseau.");
+        setError(
+          echecTraduction(config, dernierEchecMlkit()),
+        );
         return;
       }
 
@@ -219,6 +241,12 @@ export function useConversation(
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setPhase("speaking");
       speak(result.text, to);
+    }).catch(() => {
+      // Sans ce filet, une exception laissait le panneau sur « … » pour
+      // toujours : pas de traduction, pas de voix, et aucun message.
+      if (turnSeq.current !== ticket) return;
+      setPhase("idle");
+      setError("La traduction s'est interrompue. Réessaie.");
     });
   });
 
@@ -285,6 +313,9 @@ export function useConversation(
 
       ExpoSpeechRecognitionModule.start({
         lang: from.stt,
+        // Le pack est installé : Android dicte sans réseau. Sinon il
+        // faudrait le forcer et la reconnaissance échouerait franchement.
+        requiresOnDeviceRecognition: paroleInstallee(from),
         interimResults: true,
         continuous: false,
         addsPunctuation: true,
@@ -297,7 +328,7 @@ export function useConversation(
         },
       });
     },
-    [languageOf],
+    [languageOf, paroleInstallee],
   );
 
   const stop = useCallback(() => {
@@ -317,37 +348,12 @@ export function useConversation(
 
   const clearError = useCallback(() => setError(null), []);
 
-  // Télécharger le modèle hors ligne de la paire courante dès qu'elle
-  // change, pour que la première phrase ne paie pas les ~30 Mo.
+  // Changer de paire vide le contexte : les échanges précédents portaient
+  // sur d'autres langues et égareraient le moteur.
   const top = languageOf.top;
   const bottom = languageOf.bottom;
   useEffect(() => {
-    let cancelled = false;
-    // Repartir d'un contexte vide : les échanges précédents portaient sur
-    // une autre paire de langues et égareraient le moteur.
     history.current = [];
-
-    (async () => {
-      // Déjà sur l'appareil : rien à annoncer, rien à télécharger.
-      if (await paireHorsLigne(top, bottom)) {
-        if (!cancelled) setOffline(true);
-        return;
-      }
-
-      if (cancelled) return;
-      setOffline(false);
-      setPreparing(true);
-
-      await Promise.all([prechargerPaire(top, bottom), prechargerPaire(bottom, top)]);
-      if (cancelled) return;
-
-      setPreparing(false);
-      setOffline(await paireHorsLigne(top, bottom));
-    })();
-
-    return () => {
-      cancelled = true;
-    };
   }, [top, bottom]);
 
   useEffect(
@@ -358,6 +364,6 @@ export function useConversation(
     [],
   );
 
-  return { phase, active, turn, error, volume, preparing, offline, listen, stop, replay, clearError };
+  return { phase, active, turn, error, volume, listen, stop, replay, clearError };
 }
 

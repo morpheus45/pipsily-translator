@@ -9,6 +9,7 @@ import { SettingsSheet } from "./src/components/SettingsSheet.tsx";
 import { SpeakerPanel } from "./src/components/SpeakerPanel.tsx";
 import { ENGINE_LABELS } from "./src/engines/index.ts";
 import { DEFAULT_BOTTOM, DEFAULT_TOP, type Language } from "./src/languages.ts";
+import { useOffline } from "./src/offline.ts";
 import { useSettings } from "./src/settings.ts";
 import { theme } from "./src/theme.ts";
 import { useConversation, type Side } from "./src/useConversation.ts";
@@ -30,8 +31,9 @@ export default function App() {
   const { settings, update, engineConfig, qualiteActive } = useSettings();
 
   const languageOf = useMemo(() => ({ top, bottom }), [top, bottom]);
-  const { phase, active, turn, error, volume, preparing, offline, listen, stop, replay, clearError } =
-    useConversation(languageOf, engineConfig, settings.formality);
+  const offline = useOffline(top, bottom);
+  const { phase, active, turn, error, volume, listen, stop, replay, clearError } =
+    useConversation(languageOf, engineConfig, settings.formality, offline.paroleInstallee);
 
   // Quelles langues cet appareil sait réellement écouter. Android 12 et
   // antérieurs renvoient une liste vide : on reste alors silencieux plutôt
@@ -68,15 +70,17 @@ export default function App() {
   // Une seule ligne d'état, en bas : d'où vient la traduction. Les moteurs
   // n'ont ni la même qualité ni la même vitesse, et la différence doit se
   // voir sans avoir à la chercher.
-  const etat = preparing
+  const etat = offline.occupe
     ? "Téléchargement des langues…"
     : turn?.engine
       ? ENGINE_LABELS[turn.engine]
       : qualiteActive
         ? "Traduction soignée"
-        : offline
+        : offline.pret
           ? "Prêt hors ligne"
-          : "";
+          // Ne rien afficher laissait croire que tout allait bien alors
+          // qu'aucun moteur n'était en mesure de répondre.
+          : "Aucun moteur prêt — appuie sur ✦";
 
   return (
     <SafeAreaProvider>
@@ -177,6 +181,7 @@ export default function App() {
           visible={reglagesOuverts}
           settings={settings}
           qualiteActive={qualiteActive}
+          offline={offline}
           onChange={update}
           onClose={() => setReglagesOuverts(false)}
         />

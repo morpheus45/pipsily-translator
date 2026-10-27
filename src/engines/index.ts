@@ -11,7 +11,14 @@ import {
 } from "./types.ts";
 
 export * from "./types.ts";
-export { paireHorsLigne, prechargerPaire } from "./mlkit.ts";
+export {
+  dernierEchecMlkit,
+  mlkitDisponible,
+  modelePresent,
+  paireHorsLigne,
+  prechargerPaire,
+  type EchecMlkit,
+} from "./mlkit.ts";
 export { supporteDeepl } from "./deepl.ts";
 export { MODELE_PAR_DEFAUT };
 
@@ -73,7 +80,17 @@ export async function translate(
   for (const moteur of chaine(config)) {
     if (!moteur.available(request)) continue;
 
-    const texte = await moteur.translate(request);
+    // Chaque moteur est isolé. Un moteur est censé renvoyer null quand il
+    // échoue, mais rien ne l'y force : sans ce garde, une seule exception
+    // — un fetch qui rejette, un module natif absent — faisait échouer
+    // toute la cascade, et l'écran restait sur « … » sans un mot
+    // d'explication, alors qu'un moteur suivant aurait répondu.
+    let texte: string | null = null;
+    try {
+      texte = await moteur.translate(request);
+    } catch {
+      continue;
+    }
     if (!texte) continue;
 
     const resultat: TranslationResult = { text: texte, engine: moteur.id };

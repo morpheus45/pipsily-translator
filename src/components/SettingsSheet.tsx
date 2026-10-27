@@ -13,6 +13,7 @@ import {
 
 import { theme } from "../theme.ts";
 import type { Formality } from "../engines/index.ts";
+import type { Brique, EtatBrique, Offline } from "../offline.ts";
 import type { Settings } from "../settings.ts";
 
 /**
@@ -27,8 +28,19 @@ type Props = {
   visible: boolean;
   settings: Settings;
   qualiteActive: boolean;
+  offline: Offline;
   onChange: <K extends keyof Settings>(cle: K, valeur: Settings[K]) => void;
   onClose: () => void;
+};
+
+/** Un mot par état, et la couleur qui va avec. Pas de jargon. */
+const ETATS: Record<EtatBrique, { mot: string; couleur: string }> = {
+  pret: { mot: "Prêt", couleur: theme.ok },
+  manquant: { mot: "À télécharger", couleur: theme.textDim },
+  encours: { mot: "En cours…", couleur: theme.top.accent },
+  echec: { mot: "Échec", couleur: theme.danger },
+  indisponible: { mot: "Indisponible", couleur: theme.textFaint },
+  inconnu: { mot: "Inconnu", couleur: theme.textFaint },
 };
 
 const REGISTRES: { valeur: Formality; nom: string; aide: string }[] = [
@@ -37,7 +49,14 @@ const REGISTRES: { valeur: Formality; nom: string; aide: string }[] = [
   { valeur: "familier", nom: "Tutoiement", aide: "Registre direct, en toutes circonstances" },
 ];
 
-export function SettingsSheet({ visible, settings, qualiteActive, onChange, onClose }: Props) {
+export function SettingsSheet({
+  visible,
+  settings,
+  qualiteActive,
+  offline,
+  onChange,
+  onClose,
+}: Props) {
   const [montrerCles, setMontrerCles] = useState(false);
 
   return (
@@ -172,6 +191,49 @@ export function SettingsSheet({ visible, settings, qualiteActive, onChange, onCl
             />
           </View>
 
+          <Text style={styles.titreGroupe}>Fonctionner sans réseau</Text>
+          <Text style={styles.sectionAide}>
+            Trois briques indépendantes. Les deux premières suffisent à tenir une
+            conversation sans réseau ; sans la troisième, la traduction s'affiche
+            mais n'est pas lue à voix haute.
+          </Text>
+
+          {offline.briques.map((brique) => (
+            <BriqueLigne key={brique.cle} brique={brique} />
+          ))}
+
+          <Pressable
+            onPress={offline.preparer}
+            disabled={offline.occupe || offline.pret}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: offline.occupe || offline.pret }}
+            style={({ pressed }) => [
+              styles.bouton,
+              (offline.occupe || offline.pret) && styles.boutonInerte,
+              // Un bouton doit répondre à la pression, sinon on doute
+              // d'avoir appuyé — surtout avant un téléchargement long.
+              pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 },
+            ]}
+          >
+            <Text
+              style={[
+                styles.boutonTexte,
+                (offline.occupe || offline.pret) && styles.boutonTexteInerte,
+              ]}
+            >
+              {offline.pret
+                ? "Tout est sur l'appareil"
+                : offline.occupe
+                  ? "Téléchargement en cours…"
+                  : "Télécharger pour cette paire"}
+            </Text>
+          </Pressable>
+
+          <Text style={styles.note}>
+            Compte environ 30 Mo par langue de traduction. À faire une fois, en
+            Wi-Fi de préférence : ensuite la paire fonctionne en avion.
+          </Text>
+
           <Text style={styles.titreGroupe}>Modèle Gemini</Text>
           <TextInput
             value={settings.geminiModel}
@@ -189,6 +251,27 @@ export function SettingsSheet({ visible, settings, qualiteActive, onChange, onCl
         </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+/**
+ * Une brique et son état.
+ *
+ * La pastille porte l'information d'un coup d'œil ; le texte dit ce que
+ * l'on perd. Les deux sont nécessaires : une pastille seule n'explique
+ * rien, un paragraphe seul ne se lit pas.
+ */
+function BriqueLigne({ brique }: { brique: Brique }) {
+  const etat = ETATS[brique.etat];
+  return (
+    <View style={styles.brique}>
+      <View style={[styles.pastille, { backgroundColor: etat.couleur }]} />
+      <View style={styles.optionTexte}>
+        <Text style={styles.optionNom}>{brique.titre}</Text>
+        <Text style={styles.optionAide}>{brique.aide}</Text>
+      </View>
+      <Text style={[styles.briqueEtat, { color: etat.couleur }]}>{etat.mot}</Text>
+    </View>
   );
 }
 
@@ -273,6 +356,32 @@ const styles = StyleSheet.create({
     marginTop: 26,
     marginBottom: 10,
   },
+
+  brique: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    backgroundColor: theme.panel,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: 12,
+    padding: 13,
+    marginBottom: 8,
+  },
+  // Alignée sur la première ligne du titre, pas sur le bloc entier.
+  pastille: { width: 8, height: 8, borderRadius: 4, marginTop: 6, marginRight: 11 },
+  briqueEtat: { fontSize: 12, fontWeight: "700", marginLeft: 10, marginTop: 1 },
+
+  bouton: {
+    backgroundColor: theme.top.accent,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: "center",
+    marginTop: 6,
+  },
+  boutonInerte: { backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.border },
+  boutonTexte: { color: theme.bg, fontSize: 15, fontWeight: "700" },
+  // Sur fond sombre, le texte sombre du bouton actif disparaîtrait.
+  boutonTexteInerte: { color: theme.textDim },
   option: {
     flexDirection: "row",
     alignItems: "center",

@@ -55,11 +55,31 @@ Trois leviers, dans l'ordre d'importance :
 Le contexte n'est gardé qu'en mémoire et repart de zéro à chaque changement
 de langue. Rien n'est écrit sur le disque.
 
+## Fonctionner sans réseau
+
+Trois briques indépendantes, et c'est le piège : une seule qui manque et la
+conversation s'arrête, souvent sans que rien ne l'explique.
+
+| Brique | Ce qui manque sans elle | Se télécharge |
+| --- | --- | --- |
+| **Modèles de traduction** (ML Kit) | Aucune traduction | Depuis l'application, ~30 Mo par langue |
+| **Pack de dictée** (Android) | Le micro réclame le réseau | Depuis l'application, Android 13+ |
+| **Voix de synthèse** | Le texte s'affiche mais n'est pas lu | Réglages Android, hors de notre portée |
+
+Le bouton **✦** ouvre la section « Fonctionner sans réseau » : chaque brique
+y porte son état, et un bouton télécharge ce qui manque pour la paire
+courante. À faire une fois, en Wi-Fi de préférence.
+
+Quand le pack de dictée est présent, la reconnaissance passe explicitement
+en mode appareil (`requiresOnDeviceRecognition`) : sans cela Android
+continue d'appeler le réseau même lorsque tout est installé localement.
+
 ## Ce qu'il y a d'autre
 
 - **59 langues**, celles que ML Kit sait traduire hors ligne.
 - **Fonctionne sans réseau** une fois les modèles téléchargés (~30 Mo par
-  langue), avec le moteur embarqué.
+  langue), avec le moteur embarqué. Voir ci-dessous : il y a trois briques
+  à réunir, pas une.
 - **Affichage pendant la parole.** Le texte apparaît au fur et à mesure, et
   sa traduction suit, avant la fin de la phrase. Seul le moteur embarqué
   travaille à ce moment-là : appeler une API à chaque mot dicté serait lent
@@ -105,6 +125,7 @@ npm start
 | `src/useConversation.ts` | Un tour de parole : écouter → transcrire → traduire → dire |
 | `src/engines/` | Les quatre moteurs et la cascade entre eux |
 | `src/settings.ts` | Clés d'API (coffre chiffré) et préférences |
+| `src/offline.ts` | Les trois briques hors ligne : état et téléchargement |
 | `src/languages.ts` | Les 59 langues et leurs trois systèmes de codes |
 | `src/components/` | Panneau, bouton micro, choix de langue, réglages |
 | `assets/source/` | Le logo en SVG, et le script qui en dérive les PNG |
@@ -160,6 +181,9 @@ jusqu'à l'usage réel :
 - **La cascade de moteurs** — tant qu'un moteur quelconque répond, l'écran
   affiche une traduction et rien ne signale qu'on est tombé deux crans plus
   bas que prévu.
+- **La résistance du moteur embarqué** — un incident passager de Play
+  Services le désactivait autrefois pour toute la session, ce qui ne se
+  voyait qu'une fois hors réseau, au pire moment.
 
 ## État de vérification
 
@@ -205,5 +229,10 @@ production, sur l'appareil le plus lent visé.
   30 Mo par langue, à savoir en itinérance.
 - `npm audit` signale des alertes sur `zod`, par l'outillage de
   développement d'Expo. Rien de cela n'entre dans l'APK.
+- Le téléchargement du pack de dictée demande Android 13 ou plus. En
+  dessous, il faut passer par les réglages de Google.
+- **Hors ligne et traduction soignée s'excluent.** Le moteur embarqué est
+  un modèle de 30 Mo : il rend des mots justes, pas une syntaxe. La qualité
+  grammaticale demande Gemini ou DeepL, donc le réseau.
 - Pas de traduction par photo ni d'historique consultable : hors périmètre
   de cette version.
