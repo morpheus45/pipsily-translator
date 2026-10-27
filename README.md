@@ -20,6 +20,7 @@ l'ordre, et s'arrête au premier qui répond.
 | --- | --- | --- | --- |
 | **Gemini** | la meilleure | oui, clé | Voit les échanges précédents, répare les mots mal entendus, tient le registre |
 | **DeepL** | très bonne | oui, clé | Fidélité et syntaxe ; le contexte n'est pas facturé |
+| **Mémoire** | celle du moteur qui l'a remplie | non | Ressort hors réseau une phrase déjà bien traduite |
 | **ML Kit** | correcte | non | Hors ligne, instantané, 59 langues |
 | Secours | faible | oui | Sans clé, pour ne jamais rester muet |
 
@@ -54,6 +55,33 @@ Trois leviers, dans l'ordre d'importance :
 
 Le contexte n'est gardé qu'en mémoire et repart de zéro à chaque changement
 de langue. Rien n'est écrit sur le disque.
+
+### L'application s'améliore à l'usage
+
+Chaque phrase que Gemini ou DeepL traduisent bien est gardée sur
+l'appareil. Hors réseau, une phrase déjà rencontrée ressort **telle
+quelle**, avec sa grammaire et son registre, au lieu de retomber sur le
+mot à mot du moteur embarqué. Plus l'application sert en ligne, moins son
+mode hors ligne est pauvre.
+
+Il faut dire ce que ce n'est pas : **ce n'est pas un modèle, et ça ne
+généralise rien.** Une phrase jamais dite ne sera jamais en mémoire. Son
+intérêt tient à ce qu'une conversation de voyage se répète beaucoup —
+« combien ça coûte », « où sont les toilettes », « je voudrais… ».
+
+Deux décisions la gouvernent :
+
+- **La casse et la ponctuation finale sont ignorées**, parce qu'Android
+  rend « Pouvez-vous m'aider ? » une fois et « pouvez-vous m'aider » la
+  suivante. Sans cela la mémoire ne servirait presque jamais.
+- **La ponctuation interne, elle, compte.** « Allons manger, les
+  enfants » n'est pas « Allons manger les enfants ». Rapprocher les deux
+  ferait ressortir hors réseau une phrase confiante et fausse — pire
+  qu'un mot à mot avoué.
+
+Le moteur embarqué n'est jamais mémorisé : figer sa médiocrité la ferait
+ressortir même une fois le réseau revenu. Le compte des phrases retenues,
+et de quoi tout oublier, sont dans les réglages (**✦**).
 
 ## Fonctionner sans réseau
 
@@ -126,6 +154,7 @@ npm start
 | `src/engines/` | Les quatre moteurs et la cascade entre eux |
 | `src/settings.ts` | Clés d'API (coffre chiffré) et préférences |
 | `src/offline.ts` | Les trois briques hors ligne : état et téléchargement |
+| `src/engines/memoire.ts` | Mémoire des traductions soignées, sur le disque |
 | `src/languages.ts` | Les 59 langues et leurs trois systèmes de codes |
 | `src/components/` | Panneau, bouton micro, choix de langue, réglages |
 | `assets/source/` | Le logo en SVG, et le script qui en dérive les PNG |
@@ -184,6 +213,8 @@ jusqu'à l'usage réel :
 - **La résistance du moteur embarqué** — un incident passager de Play
   Services le désactivait autrefois pour toute la session, ce qui ne se
   voyait qu'une fois hors réseau, au pire moment.
+- **La mémoire** — ce qu'elle retient, ce qu'elle refuse de retenir, et
+  les deux phrases qu'elle ne doit surtout pas confondre.
 
 ## État de vérification
 

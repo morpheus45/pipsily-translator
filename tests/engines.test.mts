@@ -41,6 +41,29 @@ mock.module("expo-mlkit-translation", {
   },
 });
 
+// La mémoire écrit sur le disque. On lui en donne un qui n'existe pas :
+// ce qui compte ici est son comportement, pas sa persistance.
+mock.module("expo-file-system", {
+  namedExports: {
+    Paths: { document: "/documents" },
+    Directory: class {
+      constructor(..._args: unknown[]) {}
+      create() {}
+    },
+    File: class {
+      exists = false;
+      constructor(..._args: unknown[]) {}
+      create() {
+        this.exists = true;
+      }
+      async text() {
+        return "[]";
+      }
+      async write() {}
+    },
+  },
+});
+
 function reponse(corps: unknown, ok = true, status = 200) {
   return { ok, status, json: async () => corps } as unknown as Response;
 }
@@ -69,9 +92,10 @@ const fauxFetch = (async (url: string) => {
 
 globalThis.fetch = fauxFetch;
 
-const { translate, viderCache, paireHorsLigne, moteurPrevu } = await import(
-  "../src/engines/index.ts"
-);
+const { translate, viderCache, paireHorsLigne, moteurPrevu, chargerMemoire, viderMemoire } =
+  await import("../src/engines/index.ts");
+
+await chargerMemoire();
 
 const AVEC_CLES: EngineConfig = {
   geminiKey: "cle-gemini",
@@ -100,7 +124,10 @@ function demande(partiel: Partial<TranslationRequest> = {}): TranslationRequest 
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Sans ce ménage, une phrase mémorisée par un test répondrait à la
+  // place du moteur attendu dans le suivant.
+  await viderMemoire();
   // Un test peut remplacer fetch pour simuler un cas précis : on le remet
   // en place, sinon les tests suivants héritent de sa version truquée.
   globalThis.fetch = fauxFetch;
@@ -259,4 +286,70 @@ test("l'annonce du prochain moteur suit la couverture réelle de DeepL", async (
     "mlkit",
     "hors couverture DeepL, c'est l'embarqué qui prendra la phrase",
   );
+});
+
+test("une traduction soignée nourrit le mode hors ligne", async () => {
+  // Le cœur de la promesse : ce que Gemini a bien traduit une fois doit
+  // ressortir tel quel quand le réseau disparaît, au lieu de retomber sur
+  // le mot à mot de l'embarqué.
+  const phrase = demande();
+
+  const enLigne = await translate(phrase, AVEC_CLES);
+  assert.equal(enLigne.engine, "gemini");
+
+  viderCache();
+  geminiRepond = null;
+  deeplRepond = null;
+
+  const horsLigne = await translate({ ...phrase }, AVEC_CLES);
+
+  assert.equal(horsLigne.engine, "memoire", "la mémoire doit passer avant l'embarqué");
+  assert.equal(horsLigne.text, "Gemini", "et rendre la phrase soignée d'origine");
+});
+
+test("casse et ponctuation finale n'empêchent pas de retrouver une phrase", async () => {
+  // Android rend « Pouvez-vous m'aider ? » une fois et « pouvez-vous
+  // m'aider » la suivante. Sans normalisation, la mémoire ne servirait
+  // presque jamais.
+  await translate(demande({ text: "Pouvez-vous m'aider ?" }), AVEC_CLES);
+
+  viderCache();
+  geminiRepond = null;
+  deeplRepond = null;
+
+  const r = await translate(demande({ text: "pouvez-vous m'aider" }), AVEC_CLES);
+
+  assert.equal(r.engine, "memoire");
+});
+
+test("la ponctuation interne reste significative", async () => {
+  // « Allons manger, les enfants » et « Allons manger les enfants » ne se
+  // traduisent pas de la même façon. Les confondre ferait ressortir, hors
+  // réseau, une phrase confiante et fausse — pire qu'un mot à mot avoué.
+  await translate(demande({ text: "Allons manger, les enfants" }), AVEC_CLES);
+
+  viderCache();
+  geminiRepond = null;
+  deeplRepond = null;
+
+  const r = await translate(demande({ text: "Allons manger les enfants" }), AVEC_CLES);
+
+  assert.notEqual(r.engine, "memoire", "deux sens différents ne doivent pas partager un souvenir");
+});
+
+test("le mot à mot n'entre jamais en mémoire", async () => {
+  // Mémoriser l'embarqué figerait sa médiocrité : la phrase ressortirait
+  // approximative pour toujours, même une fois le réseau revenu.
+  const phrase = demande();
+
+  const sansCle = await translate(phrase, SANS_CLE);
+  assert.equal(sansCle.engine, "mlkit");
+
+  viderCache();
+  mlkitRepond = false;
+  mymemoryRepond = null;
+
+  const ensuite = await translate({ ...phrase }, SANS_CLE);
+
+  assert.equal(ensuite.text, "", "aucun souvenir ne doit exister pour une traduction approximative");
 });

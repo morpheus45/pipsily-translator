@@ -7,7 +7,12 @@ import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { LanguageSheet } from "./src/components/LanguageSheet.tsx";
 import { SettingsSheet } from "./src/components/SettingsSheet.tsx";
 import { SpeakerPanel } from "./src/components/SpeakerPanel.tsx";
-import { ENGINE_LABELS, ENGINE_QUALITY, moteurPrevu } from "./src/engines/index.ts";
+import {
+  chargerMemoire,
+  ENGINE_LABELS,
+  ENGINE_QUALITY,
+  moteurPrevu,
+} from "./src/engines/index.ts";
 import { DEFAULT_BOTTOM, DEFAULT_TOP, type Language } from "./src/languages.ts";
 import { useOffline } from "./src/offline.ts";
 import { useSettings } from "./src/settings.ts";
@@ -34,6 +39,13 @@ export default function App() {
   const offline = useOffline(top, bottom);
   const { phase, active, turn, error, volume, listen, stop, replay, clearError } =
     useConversation(languageOf, engineConfig, settings.formality, offline.paroleInstallee);
+
+  // La mémoire des traductions soignées, relue du disque une fois. Sans
+  // ce chargement elle resterait vide à chaque lancement, et le mode hors
+  // ligne repartirait du mot à mot à chaque fois.
+  useEffect(() => {
+    void chargerMemoire();
+  }, []);
 
   // Quelles langues cet appareil sait réellement écouter. Android 12 et
   // antérieurs renvoient une liste vide : on reste alors silencieux plutôt

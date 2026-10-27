@@ -1,5 +1,6 @@
 import { deeplEngine } from "./deepl.ts";
 import { geminiEngine, MODELE_PAR_DEFAUT } from "./gemini.ts";
+import { memoireEngine, memoriser } from "./memoire.ts";
 import { mlkitEngine } from "./mlkit.ts";
 import { mymemoryEngine } from "./mymemory.ts";
 import {
@@ -20,6 +21,12 @@ export {
   type EchecMlkit,
 } from "./mlkit.ts";
 export { supporteDeepl } from "./deepl.ts";
+export {
+  chargerMemoire,
+  tailleMemoire,
+  viderMemoire,
+  type Souvenir,
+} from "./memoire.ts";
 export { MODELE_PAR_DEFAUT };
 
 /**
@@ -45,9 +52,15 @@ function chaine(config: EngineConfig): Engine[] {
 
   // Par défaut la qualité prime ; en mode hors ligne d'abord, c'est
   // l'instantanéité et l'absence de réseau qui priment.
+  //
+  // La mémoire se place juste avant l'embarqué : en ligne, Gemini répond
+  // d'abord et tient compte du contexte, ce qu'un souvenir ne sait pas
+  // faire. Hors ligne, elle rend une phrase soignée là où l'embarqué
+  // n'aurait donné que du mot à mot. En mode hors ligne d'abord elle
+  // passe devant l'embarqué, étant à la fois locale et meilleure.
   return config.offlineFirst
-    ? [mlkitEngine, gemini, deepl, mymemoryEngine]
-    : [gemini, deepl, mlkitEngine, mymemoryEngine];
+    ? [memoireEngine, mlkitEngine, gemini, deepl, mymemoryEngine]
+    : [gemini, deepl, memoireEngine, mlkitEngine, mymemoryEngine];
 }
 
 /** Pendant la dictée, la même phrase partielle revient plusieurs fois. */
@@ -92,6 +105,9 @@ export async function translate(
       continue;
     }
     if (!texte) continue;
+
+    // Garder les bonnes traductions : c'est ce qui nourrit le hors-ligne.
+    memoriser(request, texte, moteur.id);
 
     const resultat: TranslationResult = { text: texte, engine: moteur.id };
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);

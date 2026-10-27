@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Linking,
   Modal,
@@ -12,7 +12,7 @@ import {
 } from "react-native";
 
 import { theme } from "../theme.ts";
-import type { Formality } from "../engines/index.ts";
+import { tailleMemoire, viderMemoire, type Formality } from "../engines/index.ts";
 import type { Brique, EtatBrique, Offline } from "../offline.ts";
 import type { Settings } from "../settings.ts";
 
@@ -58,6 +58,13 @@ export function SettingsSheet({
   onClose,
 }: Props) {
   const [montrerCles, setMontrerCles] = useState(false);
+  // Relu à chaque ouverture : la mémoire grossit pendant qu'on s'en sert,
+  // et c'est précisément ce que l'utilisateur doit pouvoir constater.
+  const [souvenirs, setSouvenirs] = useState(0);
+
+  useEffect(() => {
+    if (visible) setSouvenirs(tailleMemoire());
+  }, [visible]);
 
   return (
     <Modal
@@ -233,6 +240,36 @@ export function SettingsSheet({
             Compte environ 30 Mo par langue de traduction. À faire une fois, en
             Wi-Fi de préférence : ensuite la paire fonctionne en avion.
           </Text>
+
+          <View style={styles.brique}>
+            <View
+              style={[
+                styles.pastille,
+                { backgroundColor: souvenirs > 0 ? theme.ok : theme.textFaint },
+              ]}
+            />
+            <View style={styles.optionTexte}>
+              <Text style={styles.optionNom}>Mémoire des traductions</Text>
+              <Text style={styles.optionAide}>
+                {souvenirs === 0
+                  ? "Vide pour l'instant. Chaque phrase traduite en ligne par Gemini ou DeepL y est gardée, puis ressort telle quelle hors réseau."
+                  : `${souvenirs} phrase${souvenirs > 1 ? "s" : ""} soignée${souvenirs > 1 ? "s" : ""}, déjà réutilisable${souvenirs > 1 ? "s" : ""} sans réseau. Plus tu utilises l'application en ligne, meilleur devient son mode hors ligne.`}
+              </Text>
+              {souvenirs > 0 && (
+                <Pressable
+                  onPress={() => {
+                    void viderMemoire();
+                    setSouvenirs(0);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.lienLigne, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={styles.lien}>Tout oublier</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
 
           <Text style={styles.titreGroupe}>Modèle Gemini</Text>
           <TextInput
