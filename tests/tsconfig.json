@@ -1,0 +1,15 @@
+{
+  "//": "Les tests tournent sous Node, pas sous React Native : la résolution de modules et les types globaux n'y sont pas les mêmes. Les fichiers de src/ sont tirés par les imports, pas listés ici.",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "esnext",
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.mts"]
+}
