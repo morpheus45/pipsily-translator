@@ -7,8 +7,8 @@
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "prebuild": "expo prebuild --platform android --clean",
-    "build:apk": "eas build --platform android --profile preview",
-    "build:play": "eas build --platform android --profile production",
+    "build:apk": "npx eas-cli@latest build --platform android --profile preview",
+    "build:play": "npx eas-cli@latest build --platform android --profile production",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "fix-deps": "expo install --fix",
     "test": "node --test --experimental-strip-types --experimental-test-module-mocks tests/"

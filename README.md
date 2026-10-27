@@ -73,7 +73,7 @@ d'Expo.
 
 ```bash
 npm install
-npx eas login            # compte Expo gratuit
+npx eas-cli@latest login            # compte Expo gratuit
 npm run build:apk        # APK installable, profil "preview"
 ```
 
@@ -93,7 +93,7 @@ npm run android
 L'application utilise des modules natifs, donc Expo Go ne suffit pas :
 
 ```bash
-npx eas build --profile development --platform android
+npx eas-cli@latest build --profile development --platform android
 npm start
 ```
 
