@@ -161,8 +161,12 @@ jobs:
           make_latest: true
 
       # ─── 11. Garder l'APK même si la Release échoue ─────────────────
+      # Filet de secours seulement : le quota d'artefacts du compte peut
+      # être plein, et cela ne doit pas faire passer un build réussi au
+      # rouge — l'APK est déjà publié sur la Release.
       - name: 📎 Artefact de secours
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v5
         with:
           name: PipsilyTranslator-apk
