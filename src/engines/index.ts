@@ -14,6 +14,7 @@ import {
 export * from "./types.ts";
 export {
   dernierEchecMlkit,
+  dernierMessageMlkit,
   mlkitDisponible,
   modelePresent,
   paireHorsLigne,

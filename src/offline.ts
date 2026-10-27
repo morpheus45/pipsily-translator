@@ -4,7 +4,12 @@ import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 
 import { matchesLocale, type Language } from "./languages.ts";
-import { mlkitDisponible, paireHorsLigne, prechargerPaire } from "./engines/index.ts";
+import {
+  dernierMessageMlkit,
+  mlkitDisponible,
+  paireHorsLigne,
+  prechargerPaire,
+} from "./engines/index.ts";
 
 /**
  * Fonctionner sans réseau.
@@ -61,6 +66,8 @@ export type Offline = {
    * bouton paraissait ne rien faire du tout.
    */
   echoue: boolean;
+  /** Le message brut de ML Kit sur le dernier échec, s'il y en a un. */
+  message: string | null;
   /** Le pack de reconnaissance de cette langue est installé. */
   paroleInstallee: (langue: Language) => boolean;
   /** Lance ce qui manque, et réévalue ensuite. */
@@ -109,6 +116,7 @@ export function useOffline(top: Language, bottom: Language): Offline {
   const [voix, setVoix] = useState<EtatBrique>("inconnu");
   const [occupe, setOccupe] = useState(false);
   const [echoue, setEchoue] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
   /** Locales de dictée installées, pour `requiresOnDeviceRecognition`. */
   const installees = useRef<string[] | null>(null);
@@ -186,6 +194,7 @@ export function useOffline(top: Language, bottom: Language): Offline {
         echoueRef.current = !ok;
         if (jeton.current === mien) {
           setEchoue(!ok);
+          setMessage(ok ? null : dernierMessageMlkit());
           setTraduction(ok ? "pret" : "echec");
         }
       }
@@ -238,6 +247,7 @@ export function useOffline(top: Language, bottom: Language): Offline {
     briques,
     occupe,
     echoue,
+    message,
     paroleInstallee,
     preparer,
   };

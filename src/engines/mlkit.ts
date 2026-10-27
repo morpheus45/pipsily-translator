@@ -29,9 +29,29 @@ const moduleAbsent = typeof ExpoMlkitTranslationModule?.translate !== "function"
 export type EchecMlkit = "module" | "modele" | "inconnu";
 
 let dernierEchec: EchecMlkit | null = null;
+/**
+ * Le message brut rendu par ML Kit.
+ *
+ * Il était avalé par le catch, et il ne restait qu'« échec » à afficher —
+ * de quoi tourner en rond en suppositions. ML Kit nomme pourtant sa
+ * cause : modèle introuvable, réseau, Play Services indisponible.
+ */
+let dernierMessage: string | null = null;
 
 export function dernierEchecMlkit(): EchecMlkit | null {
   return dernierEchec;
+}
+
+export function dernierMessageMlkit(): string | null {
+  return dernierMessage;
+}
+
+function retenir(e: unknown): void {
+  const brut =
+    e instanceof Error
+      ? `${(e as Error & { code?: string }).code ?? ""} ${e.message}`.trim()
+      : String(e);
+  dernierMessage = brut.slice(0, 300) || null;
 }
 
 export async function traduireHorsLigne(
@@ -50,15 +70,18 @@ export async function traduireHorsLigne(
     const traduit = await ExpoMlkitTranslationModule.translate(text, from.mlkit, to.mlkit);
     if (typeof traduit !== "string" || traduit.length === 0) {
       dernierEchec = "inconnu";
+      dernierMessage = "Le moteur a répondu une chaîne vide.";
       return null;
     }
     dernierEchec = null;
+    dernierMessage = null;
     return traduit;
-  } catch {
+  } catch (e) {
     // Le cas de loin le plus courant : le modèle n'est pas sur l'appareil
     // et le téléchargement n'a pas abouti. Passager, donc on n'invalide
     // surtout pas le moteur.
     dernierEchec = "modele";
+    retenir(e);
     return null;
   }
 }
@@ -79,7 +102,8 @@ export async function modelePresent(langue: Language): Promise<boolean> {
   if (moduleAbsent) return false;
   try {
     return await ExpoMlkitTranslationModule.hasDownloadedModel(langue.mlkit);
-  } catch {
+  } catch (e) {
+    retenir(e);
     // Gestionnaire de modèles indisponible : on l'ignore pour cette fois.
     // Le condamner ici rendait l'application inutilisable hors ligne après
     // un simple hoquet de Play Services.

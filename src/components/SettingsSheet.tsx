@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -255,6 +256,16 @@ export function SettingsSheet({
                 clé Gemini, et la mémoire ci-dessous prendra le relais sur les
                 phrases déjà rencontrées.
               </Text>
+              {offline.message ? (
+                <>
+                  <Text style={styles.alerteEtiquette}>
+                    Message exact rendu par ML Kit
+                  </Text>
+                  <Text style={styles.alerteBrut} selectable>
+                    {offline.message}
+                  </Text>
+                </>
+              ) : null}
             </View>
           ) : (
             <Text style={styles.note}>
@@ -452,6 +463,25 @@ const styles = StyleSheet.create({
   },
   alerteTitre: { color: theme.text, fontSize: 14, fontWeight: "700", marginBottom: 7 },
   alerteTexte: { color: theme.textDim, fontSize: 13, lineHeight: 19 },
+  alerteEtiquette: {
+    color: theme.textFaint,
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 13,
+    marginBottom: 5,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  // Sélectionnable : c'est une information à recopier telle quelle.
+  alerteBrut: {
+    color: theme.text,
+    fontSize: 12,
+    lineHeight: 17,
+    fontFamily: Platform.OS === "android" ? "monospace" : "Menlo",
+    backgroundColor: "rgba(0,0,0,0.30)",
+    borderRadius: 8,
+    padding: 10,
+  },
   option: {
     flexDirection: "row",
     alignItems: "center",
