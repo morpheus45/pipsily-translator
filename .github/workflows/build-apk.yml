@@ -29,10 +29,12 @@ jobs:
           fetch-depth: 0
 
       # ─── 2. Node ────────────────────────────────────────────────────
-      - name: 🟢 Setup Node 22
+      # Node 26 comme la machine de développement : `node --test tests/`
+      # ne sait parcourir un dossier qu'à partir de cette version.
+      - name: 🟢 Setup Node 26
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '26'
           cache: npm
 
       # ─── 3. Java 17 ─────────────────────────────────────────────────
