@@ -97,39 +97,63 @@ export function mlkitDisponible(): boolean {
   return !moduleAbsent;
 }
 
-/** Ce modèle de langue est-il déjà sur l'appareil ? */
-export async function modelePresent(langue: Language): Promise<boolean> {
+/** Mot neutre et court, pour éprouver une paire sans rien afficher. */
+const SONDE = "bonjour";
+
+/**
+ * Ce modèle est-il sur l'appareil ? `null` quand on ne peut pas le savoir.
+ *
+ * Constaté sur l'appareil : `hasDownloadedModel` lève une
+ * NullPointerException à chaque appel, le module natif n'étant pas
+ * compatible avec cette version d'Expo. Répondre « non » revenait à
+ * affirmer que les modèles manquaient alors qu'ils étaient peut-être
+ * déjà là — et plus aucun téléchargement ne pouvait jamais réussir aux
+ * yeux de l'application.
+ */
+export async function modelePresent(langue: Language): Promise<boolean | null> {
   if (moduleAbsent) return false;
   try {
     return await ExpoMlkitTranslationModule.hasDownloadedModel(langue.mlkit);
   } catch (e) {
     retenir(e);
-    // Gestionnaire de modèles indisponible : on l'ignore pour cette fois.
-    // Le condamner ici rendait l'application inutilisable hors ligne après
-    // un simple hoquet de Play Services.
-    return false;
+    return null;
   }
 }
 
-/** Les deux langues sont-elles déjà téléchargées ? */
-export async function paireHorsLigne(from: Language, to: Language): Promise<boolean> {
+/**
+ * Les deux langues sont-elles disponibles hors ligne ?
+ *
+ * `null` signifie que l'inventaire est inutilisable sur cet appareil.
+ * L'appelant doit alors décider s'il préfère sonder — ce qui déclenche un
+ * téléchargement — ou rester dans l'incertitude.
+ */
+export async function paireHorsLigne(
+  from: Language,
+  to: Language,
+): Promise<boolean | null> {
   if (from.mlkit === to.mlkit) return true;
   const [a, b] = await Promise.all([modelePresent(from), modelePresent(to)]);
+  if (a === null || b === null) return null;
   return a && b;
 }
 
 /**
- * Télécharge les modèles de la paire.
+ * Télécharge les modèles de la paire, et dit si elle marche ensuite.
  *
  * ML Kit n'expose pas de téléchargement explicite : une traduction à vide
- * déclenche `downloadModelIfNeeded()`, qui ramène les deux modèles. On
- * vérifie ensuite réellement leur présence plutôt que de se fier au
- * résultat — un secours réseau aurait pu répondre à la place.
+ * déclenche `downloadModelIfNeeded()`, qui ramène les deux modèles.
+ *
+ * La preuve du succès est cette traduction elle-même, et non l'inventaire
+ * — celui-ci plante sur certains appareils, et s'y fier condamnait le
+ * hors-ligne sans appel. Si le mot sonde revient traduit, c'est que le
+ * modèle est là : aucun autre moteur n'intervient ici.
  */
 export async function prechargerPaire(from: Language, to: Language): Promise<boolean> {
   if (from.mlkit === to.mlkit) return true;
-  if (await paireHorsLigne(from, to)) return true;
+  if ((await paireHorsLigne(from, to)) === true) return true;
 
-  await traduireHorsLigne("bonjour", from, to);
-  return paireHorsLigne(from, to);
+  const sonde = await traduireHorsLigne(SONDE, from, to);
+  if (sonde !== null) return true;
+
+  return (await paireHorsLigne(from, to)) === true;
 }

@@ -269,6 +269,14 @@ production, sur l'appareil le plus lent visé.
   développement d'Expo. Rien de cela n'entre dans l'APK.
 - Le téléchargement du pack de dictée demande Android 13 ou plus. En
   dessous, il faut passer par les réglages de Google.
+- `hasDownloadedModel` du module ML Kit lève une NullPointerException sur
+  certains appareils : il n'est pas compatible avec cette version
+  d'Expo. L'inventaire des modèles y est donc inutilisable, et c'est une
+  traduction sonde qui sert de preuve. L'écran affiche « Inconnu » plutôt
+  que d'affirmer une absence qu'il ne peut pas constater.
+- Le palier gratuit de Gemini rend des HTTP 503 aux heures de pointe. Le
+  moteur reprend deux fois, puis rend la main ; une clé DeepL en second
+  couvre ces creux.
 - **Hors ligne et traduction soignée s'excluent.** Le moteur embarqué est
   un modèle de 30 Mo : il rend des mots justes, pas une syntaxe. La qualité
   grammaticale demande Gemini ou DeepL, donc le réseau.

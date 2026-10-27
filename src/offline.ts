@@ -139,13 +139,15 @@ export function useOffline(top: Language, bottom: Language): Offline {
     } else {
       const presente = await paireHorsLigne(top, bottom);
       if (garde()) {
-        if (presente) {
+        if (presente === true) {
           setTraduction("pret");
           setEchoue(false);
+        } else if (presente === null) {
+          // L'inventaire des modèles est inutilisable sur cet appareil.
+          // Affirmer « manquant » serait faux : ils sont peut-être là. On
+          // ne peut le savoir qu'en traduisant, ce que fait le bouton.
+          setTraduction(echoueRef.current ? "echec" : "inconnu");
         } else {
-          // « manquant » tant qu'on n'a rien tenté ; « echec » après une
-          // tentative infructueuse, pour que l'utilisateur sache que le
-          // bouton a bien agi et que c'est le téléchargement qui a raté.
           setTraduction(echoueRef.current ? "echec" : "manquant");
         }
       }

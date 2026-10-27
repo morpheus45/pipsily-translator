@@ -34,6 +34,41 @@ const REPLIS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"] a
 /** Modèle dont on sait qu'il répond, une fois un repli trouvé. */
 let modeleRetenu: string | null = null;
 
+/**
+ * Codes qui ne disent rien de la requête, seulement de l'instant.
+ *
+ * Le palier gratuit rend un 503 quand ses serveurs sont sous pression,
+ * et le dit lui-même : « Spikes in demand are usually temporary. Please
+ * try again later. » Abandonner au premier refus faisait donc échouer la
+ * traduction pour une surcharge qui dure quelques secondes.
+ */
+const PASSAGERS = new Set([429, 500, 502, 503, 504]);
+
+/** Attentes successives avant de renoncer. En conversation, on ne peut
+ *  pas faire patienter longtemps : deux reprises, puis on rend la main. */
+const REPRISES = [400, 1100];
+
+function patienter(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+/** Traduit un code HTTP en une phrase qui dit quoi faire. */
+function expliquer(status: number, detail: string): string {
+  if (status === 503 || status === 500 || status === 502 || status === 504) {
+    return "Gemini est momentanément surchargé. Réessaie dans quelques secondes.";
+  }
+  if (status === 429) {
+    return "Quota Gemini atteint pour le moment. Réessaie plus tard, ou ajoute une clé DeepL en secours.";
+  }
+  if (status === 401 || status === 403) {
+    return "Clé Gemini refusée. Vérifie-la dans les réglages.";
+  }
+  if (status === 404) {
+    return "Modèle Gemini introuvable, et aucun repli n'a répondu.";
+  }
+  return `HTTP ${status}${detail ? ` — ${detail}` : ""}`.slice(0, 300);
+}
+
 export function modeleGeminiRetenu(): string | null {
   return modeleRetenu;
 }
@@ -168,6 +203,14 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
       const vise = modeleRetenu ?? modele;
       let reponse = await appeler(cle, vise, request, !budgetReflexionRefuse);
 
+      // Surcharge passagère : on reprend, brièvement. Sans cela une phrase
+      // était perdue pour quelques secondes d'affluence chez Google.
+      for (const attente of REPRISES) {
+        if (!reponse || !PASSAGERS.has(reponse.status)) break;
+        await patienter(attente);
+        reponse = await appeler(cle, vise, request, !budgetReflexionRefuse);
+      }
+
       // Un modèle qui ignore `thinkingConfig` rejette la requête : on retente
       // sans, une fois, puis on s'en souvient.
       if (reponse && reponse.status === 400 && !budgetReflexionRefuse) {
@@ -205,7 +248,7 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
         } catch {
           /* Corps illisible : le code HTTP suffira. */
         }
-        dernierEchec = `HTTP ${reponse.status}${detail ? ` — ${detail}` : ""}`.slice(0, 300);
+        dernierEchec = expliquer(reponse.status, detail);
         return null;
       }
 

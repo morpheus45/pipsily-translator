@@ -23,6 +23,8 @@ let deeplRepond: string | null = "DeepL";
 let gestionnaireCasse = false;
 /** Modèles que l'API accepte. null = elle les accepte tous. */
 let modelesValides: string[] | null = null;
+/** Nombre de 503 à rendre avant de répondre normalement. */
+let surchargesRestantes = 0;
 
 mock.module("expo-mlkit-translation", {
   namedExports: {
@@ -80,7 +82,18 @@ const fauxFetch = (async (url: string) => {
         return reponse({ error: { message: `models/${demande} is not found` } }, false, 404);
       }
     }
-    if (geminiRepond === null) return reponse({}, false, 500);
+    if (surchargesRestantes > 0) {
+      surchargesRestantes -= 1;
+      return reponse(
+        { error: { message: "This model is currently experiencing high demand." } },
+        false,
+        503,
+      );
+    }
+    // 403 : un refus définitif. Ni 500 — que la reprise retenterait, les
+    // surcharges ayant leur propre levier — ni 400, qui déclenche la
+    // reprise sans budget de réflexion.
+    if (geminiRepond === null) return reponse({}, false, 403);
     return reponse({
       candidates: [{ content: { parts: [{ text: geminiRepond }] }, finishReason: "STOP" }],
     });
@@ -100,8 +113,15 @@ const fauxFetch = (async (url: string) => {
 
 globalThis.fetch = fauxFetch;
 
-const { translate, viderCache, paireHorsLigne, moteurPrevu, chargerMemoire, viderMemoire } =
-  await import("../src/engines/index.ts");
+const {
+  translate,
+  viderCache,
+  paireHorsLigne,
+  prechargerPaire,
+  moteurPrevu,
+  chargerMemoire,
+  viderMemoire,
+} = await import("../src/engines/index.ts");
 
 await chargerMemoire();
 
@@ -145,6 +165,7 @@ beforeEach(async () => {
   deeplRepond = "DeepL";
   gestionnaireCasse = false;
   modelesValides = null;
+  surchargesRestantes = 0;
   viderCache();
 });
 
@@ -154,7 +175,11 @@ test("un gestionnaire de modèles en panne ne condamne pas le traducteur embarqu
   // absent et désactivait l'embarqué pour toute la session — l'application
   // devenait inutilisable hors ligne jusqu'au redémarrage.
   gestionnaireCasse = true;
-  assert.equal(await paireHorsLigne(fr, en), false, "on ne peut rien affirmer pendant la panne");
+  assert.equal(
+    await paireHorsLigne(fr, en),
+    null,
+    "l'inventaire étant en panne, la réponse doit être « on ne sait pas », pas « non »",
+  );
 
   gestionnaireCasse = false;
   const r = await translate(demande(), SANS_CLE);
@@ -376,4 +401,44 @@ test("un nom de modèle périmé ne fait plus tomber Gemini", async () => {
 
   assert.equal(r.engine, "gemini", "un repli doit prendre le relais");
   assert.equal(r.text, "Gemini");
+});
+
+test("une surcharge passagère de Gemini ne fait pas perdre la phrase", async () => {
+  // Constaté sur l'appareil : « HTTP 503 — This model is currently
+  // experiencing high demand. Spikes in demand are usually temporary. »
+  // Le moteur abandonnait au premier refus, alors que le service annonce
+  // lui-même que l'incident dure quelques secondes.
+  surchargesRestantes = 1;
+
+  const r = await translate(demande(), AVEC_CLES);
+
+  assert.equal(r.engine, "gemini", "la reprise doit aboutir");
+  assert.equal(r.text, "Gemini");
+});
+
+test("une surcharge qui persiste finit par rendre la main", async () => {
+  // Trois refus : l'appel initial et les deux reprises. On ne s'acharne
+  // pas — en conversation, mieux vaut rendre la main que faire attendre.
+  surchargesRestantes = 99;
+
+  const r = await translate(demande(), { ...AVEC_CLES, deeplKey: null });
+
+  assert.notEqual(r.engine, "gemini");
+  assert.equal(appels.filter((a) => a === "gemini").length, 3);
+});
+
+test("un inventaire en panne n'empêche plus de préparer le hors-ligne", async () => {
+  // Constaté sur l'appareil : hasDownloadedModel lève une
+  // NullPointerException à chaque appel, le module natif n'étant pas
+  // compatible avec cette version d'Expo. S'y fier revenait à déclarer
+  // les modèles absents pour toujours, et plus aucun téléchargement ne
+  // pouvait réussir aux yeux de l'application.
+  gestionnaireCasse = true;
+  mlkitRepond = true;
+
+  assert.equal(
+    await prechargerPaire(fr, en),
+    true,
+    "la traduction sonde fait preuve, à défaut d'inventaire",
+  );
 });
