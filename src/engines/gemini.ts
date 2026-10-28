@@ -31,8 +31,15 @@ export const MODELE_PAR_DEFAUT = "gemini-flash-latest";
  */
 const REPLIS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"] as const;
 
-/** Modèle dont on sait qu'il répond, une fois un repli trouvé. */
+/**
+ * Repli trouvé, et le modèle demandé qui l'avait rendu nécessaire.
+ *
+ * Les deux vont ensemble : ne retenir que le repli rendait le champ
+ * « Modèle Gemini » des réglages inerte pour toute la session, puisque
+ * la valeur saisie n'était plus jamais essayée.
+ */
 let modeleRetenu: string | null = null;
+let repliPour: string | null = null;
 
 /**
  * Codes qui ne disent rien de la requête, seulement de l'instant.
@@ -200,7 +207,9 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
     translate: async (request) => {
       if (!cle) return null;
 
-      const vise = modeleRetenu ?? modele;
+      // Le repli ne vaut que pour le modèle qui l'a motivé. Dès que le
+      // réglage change, la nouvelle valeur reprend la main.
+      const vise = repliPour === modele && modeleRetenu ? modeleRetenu : modele;
       let reponse = await appeler(cle, vise, request, !budgetReflexionRefuse);
 
       // Surcharge passagère : on reprend, brièvement. Sans cela une phrase
@@ -227,6 +236,7 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
           const essai = await appeler(cle, repli, request, !budgetReflexionRefuse);
           if (essai && essai.ok) {
             modeleRetenu = repli;
+            repliPour = modele;
             reponse = essai;
             break;
           }

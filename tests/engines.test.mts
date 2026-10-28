@@ -25,6 +25,8 @@ let gestionnaireCasse = false;
 let modelesValides: string[] | null = null;
 /** Nombre de 503 à rendre avant de répondre normalement. */
 let surchargesRestantes = 0;
+/** Modèles réellement demandés à l'API, dans l'ordre. */
+let modelesAppeles: string[] = [];
 
 mock.module("expo-mlkit-translation", {
   namedExports: {
@@ -76,6 +78,7 @@ const fauxFetch = (async (url: string) => {
 
   if (u.includes("generativelanguage")) {
     appels.push("gemini");
+    modelesAppeles.push(u.match(/models\/([^:]+):/)?.[1] ?? "");
     if (modelesValides) {
       const demande = u.match(/models\/([^:]+):/)?.[1] ?? "";
       if (!modelesValides.includes(demande)) {
@@ -166,6 +169,7 @@ beforeEach(async () => {
   gestionnaireCasse = false;
   modelesValides = null;
   surchargesRestantes = 0;
+  modelesAppeles = [];
   viderCache();
 });
 
@@ -440,5 +444,24 @@ test("un inventaire en panne n'empêche plus de préparer le hors-ligne", async 
     await prechargerPaire(fr, en),
     true,
     "la traduction sonde fait preuve, à défaut d'inventaire",
+  );
+});
+
+test("corriger le réglage du modèle reprend la main sur le repli", async () => {
+  // Le repli était retenu pour toute la session, sans égard au réglage :
+  // le champ « Modèle Gemini » devenait inerte, et une valeur corrigée à
+  // la main n'était plus jamais essayée.
+  modelesValides = ["gemini-2.5-flash"];
+  await translate(demande(), { ...AVEC_CLES, geminiModel: "gemini-perime" });
+
+  modelesAppeles = [];
+  modelesValides = ["gemini-2.0-flash"];
+
+  await translate(demande(), { ...AVEC_CLES, geminiModel: "gemini-2.0-flash" });
+
+  assert.equal(
+    modelesAppeles[0],
+    "gemini-2.0-flash",
+    "la valeur saisie doit être essayée en premier, pas le repli d'avant",
   );
 });

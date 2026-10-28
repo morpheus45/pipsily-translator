@@ -251,6 +251,10 @@ export function useConversation(
       return;
     }
 
+    // Certains appareils livrent deux résultats finaux pour un même tour.
+    // Sans ce garde, la phrase serait traduite deux fois et surtout lue
+    // deux fois à voix haute, par-dessus la première lecture.
+    if (conclu.current) return;
     conclure(side, heard, ticket);
   });
 
