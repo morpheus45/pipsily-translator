@@ -1,3 +1,4 @@
+import { claudeEngine, MODELE_CLAUDE_PAR_DEFAUT } from "./claude.ts";
 import { deeplEngine } from "./deepl.ts";
 import { geminiEngine, MODELE_PAR_DEFAUT } from "./gemini.ts";
 import { memoireEngine, memoriser } from "./memoire.ts";
@@ -21,6 +22,7 @@ export {
   type EchecMlkit,
 } from "./mlkit.ts";
 export { supporteDeepl } from "./deepl.ts";
+export { dernierEchecClaude, MODELE_CLAUDE_PAR_DEFAUT } from "./claude.ts";
 export { dernierEchecGemini } from "./gemini.ts";
 export {
   chargerMemoire,
@@ -43,6 +45,8 @@ export type EngineConfig = {
   geminiKey: string | null;
   geminiModel: string;
   deeplKey: string | null;
+  claudeKey: string | null;
+  claudeModel: string;
   /** Privilégier le fonctionnement sans réseau plutôt que la qualité. */
   offlineFirst: boolean;
 };
@@ -50,6 +54,10 @@ export type EngineConfig = {
 function chaine(config: EngineConfig): Engine[] {
   const gemini = geminiEngine(config.geminiKey, config.geminiModel || MODELE_PAR_DEFAUT);
   const deepl = deeplEngine(config.deeplKey);
+  const claude = claudeEngine(
+    config.claudeKey,
+    config.claudeModel || MODELE_CLAUDE_PAR_DEFAUT,
+  );
 
   // Par défaut la qualité prime ; en mode hors ligne d'abord, c'est
   // l'instantanéité et l'absence de réseau qui priment.
@@ -59,9 +67,13 @@ function chaine(config: EngineConfig): Engine[] {
   // faire. Hors ligne, elle rend une phrase soignée là où l'embarqué
   // n'aurait donné que du mot à mot. En mode hors ligne d'abord elle
   // passe devant l'embarqué, étant à la fois locale et meilleure.
+  // Claude passe après Gemini et DeepL, délibérément : ces deux-là ont un
+  // palier gratuit, lui est facturé à l'usage. Il sert donc de relais
+  // quand les gratuits flanchent — ce qui arrive, le palier gratuit de
+  // Gemini rendant des 503 aux heures de pointe.
   return config.offlineFirst
-    ? [memoireEngine, mlkitEngine, gemini, deepl]
-    : [gemini, deepl, memoireEngine, mlkitEngine];
+    ? [memoireEngine, mlkitEngine, gemini, deepl, claude]
+    : [gemini, deepl, claude, memoireEngine, mlkitEngine];
 }
 
 /** Pendant la dictée, la même phrase partielle revient plusieurs fois. */

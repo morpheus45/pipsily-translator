@@ -8,11 +8,12 @@ import type { Language } from "../languages.ts";
  * phrase naturelle et tient le registre ; le traducteur embarqué rend une
  * suite de mots corrects sans vraie syntaxe.
  */
-export type EngineId = "gemini" | "deepl" | "memoire" | "mlkit";
+export type EngineId = "gemini" | "deepl" | "claude" | "memoire" | "mlkit";
 
 export const ENGINE_LABELS: Record<EngineId, string> = {
   gemini: "Gemini",
   deepl: "DeepL",
+  claude: "Claude",
   memoire: "Mémoire",
   mlkit: "Hors ligne",
 };
@@ -30,6 +31,7 @@ export type Qualite = "soignee" | "approximative";
 export const ENGINE_QUALITY: Record<EngineId, Qualite> = {
   gemini: "soignee",
   deepl: "soignee",
+  claude: "soignee",
   // La mémoire ne contient que du Gemini ou du DeepL : sa qualité est
   // celle du moteur qui l'a remplie, pas celle d'un modèle embarqué.
   memoire: "soignee",

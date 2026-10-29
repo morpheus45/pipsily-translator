@@ -20,6 +20,7 @@ let mlkitRepond = true;
 let geminiRepond: string | null = "Gemini";
 let deeplRepond: string | null = "DeepL";
 /** Play Services en cours de mise à jour : le gestionnaire de modèles lève. */
+let claudeRepond: string | null = "Claude";
 let gestionnaireCasse = false;
 /** Modèles que l'API accepte. null = elle les accepte tous. */
 let modelesValides: string[] | null = null;
@@ -102,6 +103,12 @@ const fauxFetch = (async (url: string) => {
     });
   }
 
+  if (u.includes("api.anthropic.com")) {
+    appels.push("claude");
+    if (claudeRepond === null) return reponse({}, false, 403);
+    return reponse({ content: [{ type: "text", text: claudeRepond }], stop_reason: "end_turn" });
+  }
+
   if (u.includes("deepl.com")) {
     appels.push("deepl");
     if (deeplRepond === null) return reponse({}, false, 456);
@@ -132,12 +139,16 @@ const AVEC_CLES: EngineConfig = {
   geminiKey: "cle-gemini",
   geminiModel: "gemini-flash-latest",
   deeplKey: "cle-deepl:fx",
+  claudeKey: null,
+  claudeModel: "claude-opus-5",
   offlineFirst: false,
 };
 const SANS_CLE: EngineConfig = {
   geminiKey: null,
   geminiModel: "gemini-flash-latest",
   deeplKey: null,
+  claudeKey: null,
+  claudeModel: "claude-opus-5",
   offlineFirst: false,
 };
 
@@ -166,6 +177,7 @@ beforeEach(async () => {
   mlkitRepond = true;
   geminiRepond = "Gemini";
   deeplRepond = "DeepL";
+  claudeRepond = "Claude";
   gestionnaireCasse = false;
   modelesValides = null;
   surchargesRestantes = 0;
@@ -464,4 +476,25 @@ test("corriger le réglage du modèle reprend la main sur le repli", async () =>
     "gemini-2.0-flash",
     "la valeur saisie doit être essayée en premier, pas le repli d'avant",
   );
+});
+
+test("Claude prend le relais quand les paliers gratuits flanchent", async () => {
+  // Sa raison d'être : le palier gratuit de Gemini rend des 503 aux
+  // heures de pointe, et deux services ne saturent pas en même temps.
+  geminiRepond = null;
+  deeplRepond = null;
+
+  const r = await translate(demande(), { ...AVEC_CLES, claudeKey: "cle-claude" });
+
+  assert.equal(r.engine, "claude");
+  assert.equal(r.text, "Claude");
+});
+
+test("Claude reste derrière les moteurs gratuits", async () => {
+  // Il est facturé à l'usage : il ne doit pas passer devant Gemini quand
+  // celui-ci répond.
+  const r = await translate(demande(), { ...AVEC_CLES, claudeKey: "cle-claude" });
+
+  assert.equal(r.engine, "gemini");
+  assert.ok(!appels.includes("claude"), "aucun appel facturé tant que le gratuit répond");
 });

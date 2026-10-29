@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 
-import { MODELE_PAR_DEFAUT, type EngineConfig, type Formality } from "./engines/index.ts";
+import {
+  MODELE_CLAUDE_PAR_DEFAUT,
+  MODELE_PAR_DEFAUT,
+  type EngineConfig,
+  type Formality,
+} from "./engines/index.ts";
 
 /**
  * Réglages de l'utilisateur.
@@ -15,6 +20,8 @@ export type Settings = {
   geminiKey: string;
   deeplKey: string;
   geminiModel: string;
+  claudeKey: string;
+  claudeModel: string;
   /** Privilégier le hors-ligne à la qualité. */
   offlineFirst: boolean;
   formality: Formality;
@@ -24,6 +31,8 @@ export const REGLAGES_PAR_DEFAUT: Settings = {
   geminiKey: "",
   deeplKey: "",
   geminiModel: MODELE_PAR_DEFAUT,
+  claudeKey: "",
+  claudeModel: MODELE_CLAUDE_PAR_DEFAUT,
   offlineFirst: false,
   formality: "auto",
 };
@@ -32,6 +41,8 @@ const CLES: Record<keyof Settings, string> = {
   geminiKey: "pipsily.gemini.key",
   deeplKey: "pipsily.deepl.key",
   geminiModel: "pipsily.gemini.model",
+  claudeKey: "pipsily.claude.key",
+  claudeModel: "pipsily.claude.model",
   offlineFirst: "pipsily.offlineFirst",
   formality: "pipsily.formality",
 };
@@ -62,13 +73,16 @@ export function useSettings() {
     let annule = false;
 
     (async () => {
-      const [gemini, deepl, modele, horsLigne, registre] = await Promise.all([
-        lire(CLES.geminiKey),
-        lire(CLES.deeplKey),
-        lire(CLES.geminiModel),
-        lire(CLES.offlineFirst),
-        lire(CLES.formality),
-      ]);
+      const [gemini, deepl, modele, claude, modeleClaude, horsLigne, registre] =
+        await Promise.all([
+          lire(CLES.geminiKey),
+          lire(CLES.deeplKey),
+          lire(CLES.geminiModel),
+          lire(CLES.claudeKey),
+          lire(CLES.claudeModel),
+          lire(CLES.offlineFirst),
+          lire(CLES.formality),
+        ]);
 
       if (annule) return;
 
@@ -76,6 +90,8 @@ export function useSettings() {
         geminiKey: gemini ?? "",
         deeplKey: deepl ?? "",
         geminiModel: modele || MODELE_PAR_DEFAUT,
+        claudeKey: claude ?? "",
+        claudeModel: modeleClaude || MODELE_CLAUDE_PAR_DEFAUT,
         offlineFirst: horsLigne === "1",
         formality: (registre as Formality) || "auto",
       });
@@ -99,13 +115,24 @@ export function useSettings() {
       geminiKey: settings.geminiKey.trim() || null,
       geminiModel: settings.geminiModel.trim() || MODELE_PAR_DEFAUT,
       deeplKey: settings.deeplKey.trim() || null,
+      claudeKey: settings.claudeKey.trim() || null,
+      claudeModel: settings.claudeModel.trim() || MODELE_CLAUDE_PAR_DEFAUT,
       offlineFirst: settings.offlineFirst,
     }),
-    [settings.geminiKey, settings.geminiModel, settings.deeplKey, settings.offlineFirst],
+    [
+      settings.geminiKey,
+      settings.geminiModel,
+      settings.deeplKey,
+      settings.claudeKey,
+      settings.claudeModel,
+      settings.offlineFirst,
+    ],
   );
 
   /** Un moteur de qualité est-il configuré ? */
-  const qualiteActive = Boolean(engineConfig.geminiKey || engineConfig.deeplKey);
+  const qualiteActive = Boolean(
+    engineConfig.geminiKey || engineConfig.deeplKey || engineConfig.claudeKey,
+  );
 
   return { settings, loaded, update, engineConfig, qualiteActive };
 }

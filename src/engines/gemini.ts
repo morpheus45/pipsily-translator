@@ -1,9 +1,13 @@
 import {
-  fetchWithTimeout,
-  type Engine,
-  type Formality,
-  type TranslationRequest,
-} from "./types.ts";
+  consignes,
+  contexte,
+  nettoyer,
+  PASSAGERS,
+  patienter,
+  REPRISES,
+  registrePour,
+} from "./commun.ts";
+import { fetchWithTimeout, type Engine, type TranslationRequest } from "./types.ts";
 
 /**
  * Traduction par un modèle de langue complet.
@@ -41,23 +45,8 @@ const REPLIS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"] a
 let modeleRetenu: string | null = null;
 let repliPour: string | null = null;
 
-/**
- * Codes qui ne disent rien de la requête, seulement de l'instant.
- *
- * Le palier gratuit rend un 503 quand ses serveurs sont sous pression,
- * et le dit lui-même : « Spikes in demand are usually temporary. Please
- * try again later. » Abandonner au premier refus faisait donc échouer la
- * traduction pour une surcharge qui dure quelques secondes.
- */
-const PASSAGERS = new Set([429, 500, 502, 503, 504]);
 
-/** Attentes successives avant de renoncer. En conversation, on ne peut
- *  pas faire patienter longtemps : deux reprises, puis on rend la main. */
-const REPRISES = [400, 1100];
 
-function patienter(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
-}
 
 /** Traduit un code HTTP en une phrase qui dit quoi faire. */
 function expliquer(status: number, detail: string): string {
@@ -95,66 +84,6 @@ let dernierEchec: string | null = null;
 
 export function dernierEchecGemini(): string | null {
   return dernierEchec;
-}
-
-function consignes(request: TranslationRequest, registre: string): string {
-  return [
-    `Tu traduis une conversation orale en direct, du ${request.from.label} vers le ${request.to.label}.`,
-    "",
-    "Règles :",
-    "- Rends une traduction naturelle et idiomatique, telle qu'un locuteur natif la dirait. Jamais de mot à mot.",
-    "- Le texte vient d'une reconnaissance vocale : rétablis silencieusement la ponctuation, et corrige les mots manifestement mal transcrits en te fiant au contexte.",
-    "- Respecte la grammaire et la syntaxe de la langue d'arrivée, y compris l'ordre des mots et les accords.",
-    `- ${registre}`,
-    "- Conserve exactement les noms propres, les nombres, les prix, les dates et les unités.",
-    "- Si la phrase est incomplète ou coupée, traduis ce qui est dit sans l'inventer ni la compléter.",
-    "",
-    "Tu ne réponds pas à la phrase, tu ne la commentes pas, tu n'ajoutes ni guillemets ni explication.",
-    "Ta réponse ne contient que la traduction, rien d'autre.",
-  ].join("\n");
-}
-
-function registrePour(formality: Formality, request: TranslationRequest): string {
-  if (formality === "formel") {
-    return "Emploie systématiquement le registre poli et la forme de politesse (vouvoiement ou son équivalent).";
-  }
-  if (formality === "familier") {
-    return "Emploie un registre familier et direct (tutoiement ou son équivalent).";
-  }
-  return `Garde le registre du locuteur, et reste constant avec les échanges précédents.`;
-}
-
-function contexte(request: TranslationRequest): string {
-  if (request.context.length === 0) return "";
-  const lignes = request.context
-    .slice(-6)
-    .map((l) => `[${l.lang}] ${l.source}`)
-    .join("\n");
-  return `Échanges précédents, pour comprendre de quoi il est question (ne les traduis pas) :\n${lignes}\n\n`;
-}
-
-/** Le modèle peut, malgré les consignes, encadrer sa réponse. */
-function nettoyer(brut: string): string {
-  let texte = brut.trim();
-
-  // Bloc de code éventuel.
-  const bloc = texte.match(/^```(?:\w+)?\s*\n?([\s\S]*?)\n?```$/);
-  if (bloc) texte = bloc[1].trim();
-
-  // Guillemets englobant la totalité de la réponse.
-  const paires: [string, string][] = [['"', '"'], ["«", "»"], ["“", "”"], ["'", "'"]];
-  for (const [ouvrant, fermant] of paires) {
-    if (texte.length > 1 && texte.startsWith(ouvrant) && texte.endsWith(fermant)) {
-      const interieur = texte.slice(ouvrant.length, -fermant.length);
-      if (!interieur.includes(fermant)) texte = interieur.trim();
-      break;
-    }
-  }
-
-  // Préfixe bavard du type « Traduction : ».
-  texte = texte.replace(/^(traduction|translation|traducción)\s*:\s*/i, "");
-
-  return texte.trim();
 }
 
 async function appeler(

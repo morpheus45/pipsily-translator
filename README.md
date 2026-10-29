@@ -20,6 +20,7 @@ l'ordre, et s'arrête au premier qui répond.
 | --- | --- | --- | --- |
 | **Gemini** | la meilleure | oui, clé | Voit les échanges précédents, répare les mots mal entendus, tient le registre |
 | **DeepL** | très bonne | oui, clé | Fidélité et syntaxe ; le contexte n'est pas facturé |
+| **Claude** | la meilleure | oui, clé | Même tenue que Gemini ; facturé à l'usage, donc en renfort |
 | **Mémoire** | celle du moteur qui l'a remplie | non | Ressort hors réseau une phrase déjà bien traduite |
 | **ML Kit** | correcte | non | Hors ligne, instantané, 59 langues |
 
@@ -42,8 +43,15 @@ Dans l'application : bouton **✦** au centre de l'écran.
 - **Gemini** — [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Palier gratuit généreux.
 - **DeepL** — [deepl.com/pro-api](https://www.deepl.com/pro-api). 500 000 caractères par mois gratuits.
 
-Une seule suffit. Si les deux sont renseignées, Gemini passe en premier.
-Les clés sont rangées dans le coffre chiffré d'Android.
+Une seule suffit. L'ordre d'essai est Gemini, puis DeepL, puis Claude :
+les deux premiers ont un palier gratuit, le troisième est facturé à
+l'usage et sert de renfort quand ils saturent — le palier gratuit de
+Gemini rend des HTTP 503 aux heures de pointe, et deux services ne
+saturent pas en même temps. Les clés sont rangées dans le coffre chiffré
+d'Android.
+
+- **Claude** — [console.anthropic.com](https://console.anthropic.com/settings/keys).
+  Pas de palier gratuit ; compte environ un dixième de centime par phrase.
 
 ### Ce qui fait réellement la différence
 
@@ -162,6 +170,7 @@ npm start
 | `src/settings.ts` | Clés d'API (coffre chiffré) et préférences |
 | `src/offline.ts` | Les trois briques hors ligne : état et téléchargement |
 | `src/engines/memoire.ts` | Mémoire des traductions soignées, sur le disque |
+| `src/engines/commun.ts` | Les consignes de traduction, partagées par Gemini et Claude |
 | `src/languages.ts` | Les 59 langues et leurs trois systèmes de codes |
 | `src/components/` | Panneau, bouton micro, choix de langue, réglages |
 | `assets/source/` | Le logo en SVG, et le script qui en dérive les PNG |

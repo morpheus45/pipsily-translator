@@ -14,6 +14,7 @@ import {
 
 import { theme } from "../theme.ts";
 import {
+  dernierEchecClaude,
   dernierEchecGemini,
   tailleMemoire,
   viderMemoire,
@@ -70,11 +71,13 @@ export function SettingsSheet({
   // Relu à l'ouverture : si la traduction est retombée sur le secours,
   // c'est ici que l'on doit pouvoir lire pourquoi Gemini n'a pas répondu.
   const [echecGemini, setEchecGemini] = useState<string | null>(null);
+  const [echecClaude, setEchecClaude] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
       setSouvenirs(tailleMemoire());
       setEchecGemini(dernierEchecGemini());
+      setEchecClaude(dernierEchecClaude());
     }
   }, [visible]);
 
@@ -159,6 +162,32 @@ export function SettingsSheet({
             />
           </Section>
 
+          <Section
+            titre="Claude"
+            aide="Même tenue que Gemini sur les tournures et le registre. Facturé à l'usage, donc placé en renfort : il prend le relais quand les paliers gratuits saturent."
+            lien="https://console.anthropic.com/settings/keys"
+            lienTexte="Obtenir une clé"
+          >
+            <TextInput
+              value={settings.claudeKey}
+              onChangeText={(v) => onChange("claudeKey", v)}
+              placeholder="Colle ta clé Claude"
+              placeholderTextColor={theme.textFaint}
+              style={styles.champ}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry={!montrerCles}
+            />
+            {echecClaude ? (
+              <View style={styles.echec}>
+                <Text style={styles.echecTitre}>Dernier appel refusé</Text>
+                <Text style={styles.echecBrut} selectable>
+                  {echecClaude}
+                </Text>
+              </View>
+            ) : null}
+          </Section>
+
           <Pressable
             onPress={() => setMontrerCles((v) => !v)}
             hitSlop={8}
@@ -171,8 +200,9 @@ export function SettingsSheet({
 
           <Text style={styles.note}>
             Les clés sont rangées dans le coffre chiffré d'Android et ne quittent
-            l'appareil que vers le service concerné. Si les deux sont renseignées,
-            Gemini est essayé en premier, DeepL ensuite.
+            l'appareil que vers le service concerné. L'ordre d'essai est Gemini,
+            puis DeepL, puis Claude : les deux premiers ont un palier gratuit, le
+            troisième est facturé à l'usage et sert de renfort quand ils saturent.
           </Text>
 
           <Text style={styles.titreGroupe}>Niveau de langue</Text>
