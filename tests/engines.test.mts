@@ -126,6 +126,7 @@ globalThis.fetch = fauxFetch;
 const {
   translate,
   viderCache,
+  dernierEchecGemini,
   paireHorsLigne,
   prechargerPaire,
   moteurPrevu,
@@ -497,4 +498,14 @@ test("Claude reste derrière les moteurs gratuits", async () => {
 
   assert.equal(r.engine, "gemini");
   assert.ok(!appels.includes("claude"), "aucun appel facturé tant que le gratuit répond");
+});
+
+test("sans réponse, l'écran dit si c'est le délai ou la connexion", async () => {
+  globalThis.fetch = (async () => {
+    throw new TypeError("Network request failed");
+  }) as unknown as typeof fetch;
+
+  await translate(demande(), { ...AVEC_CLES, deeplKey: null, claudeKey: null });
+
+  assert.match(dernierEchecGemini() ?? "", /Connexion impossible : Network request failed/);
 });

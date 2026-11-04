@@ -45,7 +45,7 @@ function echecTraduction(config: EngineConfig, echec: EchecMlkit | null): string
     // différents, et seul le premier mot de la cause les distingue.
     const motif = dernierEchecGemini();
     return motif
-      ? `Le service de traduction a refusé l'appel — ${motif}`
+      ? `Gemini n'a pas traduit — ${motif}`
       : "Le service de traduction n'a pas répondu. Vérifie le réseau.";
   }
   if (echec === "modele") {

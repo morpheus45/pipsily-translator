@@ -7,7 +7,7 @@ import {
   REPRISES,
   registrePour,
 } from "./commun.ts";
-import { fetchWithTimeout, type Engine, type TranslationRequest } from "./types.ts";
+import { echecReseau, fetchWithTimeout, type Engine, type TranslationRequest } from "./types.ts";
 
 /**
  * Traduction par un modèle de langue complet.
@@ -173,7 +173,7 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
       }
 
       if (!reponse) {
-        dernierEchec = "Pas de réponse : réseau indisponible ou délai de 12 s dépassé.";
+        dernierEchec = `Pas de réponse de Gemini. ${echecReseau() ?? ""}`.trim();
         return null;
       }
 
