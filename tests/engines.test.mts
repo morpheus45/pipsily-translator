@@ -563,3 +563,17 @@ test("une réponse Gemini tronquée n'est pas lue à voix haute", async () => {
 
   assert.equal(r.engine, "deepl");
 });
+
+test("une traduction de Claude est gardée pour le hors-ligne", async () => {
+  // Claude rend une phrase aussi soignée que Gemini : la jeter privait la
+  // mémoire de tout ce qui était traduit pendant une panne des gratuits.
+  const phrase = demande({ text: "où puis-je acheter un billet" });
+  geminiRepond = null;
+  deeplRepond = null;
+  await translate(phrase, { ...AVEC_CLES, claudeKey: "cle-claude" });
+
+  const horsLigne = await translate({ ...phrase }, SANS_CLE);
+
+  assert.equal(horsLigne.engine, "memoire");
+  assert.equal(horsLigne.text, "Claude");
+});

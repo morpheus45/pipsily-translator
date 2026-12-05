@@ -32,7 +32,7 @@ export const ENGINE_QUALITY: Record<EngineId, Qualite> = {
   gemini: "soignee",
   deepl: "soignee",
   claude: "soignee",
-  // La mémoire ne contient que du Gemini ou du DeepL : sa qualité est
+  // La mémoire ne contient que du Gemini, du DeepL ou du Claude : sa qualité est
   // celle du moteur qui l'a remplie, pas celle d'un modèle embarqué.
   memoire: "soignee",
   mlkit: "approximative",
