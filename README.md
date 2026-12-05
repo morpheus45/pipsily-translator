@@ -129,6 +129,17 @@ continue d'appeler le réseau même lorsque tout est installé localement.
   et coûteux.
 - L'écran indique toujours quel moteur a produit la traduction affichée.
 
+## Mise à jour
+
+À l'ouverture, l'application compare son numéro de compilation à la
+dernière publication GitHub. S'il y en a une plus récente, un bandeau vert
+la propose : un appui télécharge l'APK et ouvre l'installateur d'Android,
+qui demande confirmation. Deux conditions, sans lesquelles rien ne marche :
+
+- **le dépôt est public** — un téléphone ne télécharge rien d'un dépôt privé ;
+- **le secret `KEYSTORE_BASE64` est défini** — Android refuse d'installer
+  par-dessus une application signée avec une autre clé.
+
 ## Construire l'APK
 
 Aucun SDK Android n'est nécessaire : le build se fait sur les serveurs
@@ -169,6 +180,7 @@ npm start
 | `src/engines/` | Les cinq moteurs et la cascade entre eux |
 | `src/settings.ts` | Clés d'API (coffre chiffré) et préférences |
 | `src/offline.ts` | Les trois briques hors ligne : état et téléchargement |
+| `src/miseAJour.ts` | Au lancement, propose la dernière version publiée et l'installe |
 | `src/engines/memoire.ts` | Mémoire des traductions soignées, sur le disque |
 | `src/engines/commun.ts` | Les consignes de traduction, partagées par Gemini et Claude |
 | `src/languages.ts` | Les 59 langues et leurs trois systèmes de codes |
@@ -220,7 +232,7 @@ ne rogne rien d'essentiel.
 
 ```bash
 npm run typecheck    # application + tests
-npm test             # 37 tests, sans téléphone ni émulateur
+npm test             # 40 tests, sans téléphone ni émulateur
 npx expo-doctor      # cohérence du projet Expo
 ```
 
@@ -243,7 +255,7 @@ jusqu'à l'usage réel :
 Vérifié ici :
 
 - TypeScript compile sans erreur, application et tests.
-- Les 37 tests passent.
+- Les 40 tests passent.
 - `npx expo-doctor` : 20 contrôles sur 20.
 - **Metro bundle l'application entière** (997 modules) : tout le graphe
   d'imports se résout réellement.
@@ -251,7 +263,8 @@ Vérifié ici :
   manifeste contient la déclaration `queries` pour `RecognitionService` —
   sans elle, la reconnaissance échoue silencieusement sur Android 11+.
 - Les permissions superflues ajoutées par défaut sont explicitement retirées :
-  il ne reste que `RECORD_AUDIO`, `INTERNET` et `VIBRATE`.
+  il ne reste que `RECORD_AUDIO`, `INTERNET`, `VIBRATE` et
+  `REQUEST_INSTALL_PACKAGES` (pour la mise à jour).
 
 **Pas encore vérifié, parce que cela demande un téléphone et une clé :** la
 qualité réelle des traductions, les réponses des API, le téléchargement des
