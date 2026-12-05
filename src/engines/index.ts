@@ -1,6 +1,7 @@
 import { claudeEngine, MODELE_CLAUDE_PAR_DEFAUT } from "./claude.ts";
 import { deeplEngine } from "./deepl.ts";
 import { geminiEngine, MODELE_PAR_DEFAUT } from "./gemini.ts";
+import { gemmaEngine } from "./gemma.ts";
 import { memoireEngine, memoriser } from "./memoire.ts";
 import { mlkitEngine } from "./mlkit.ts";
 import {
@@ -22,6 +23,13 @@ export {
   type EchecMlkit,
 } from "./mlkit.ts";
 export { supporteDeepl } from "./deepl.ts";
+export {
+  annulerPack,
+  packGemma,
+  supprimerPack,
+  telechargerPack,
+  type EtatPack,
+} from "./gemma.ts";
 export { dernierEchecClaude, MODELE_CLAUDE_PAR_DEFAUT } from "./claude.ts";
 export { dernierEchecGemini } from "./gemini.ts";
 export {
@@ -71,9 +79,11 @@ function chaine(config: EngineConfig): Engine[] {
   // palier gratuit, lui est facturé à l'usage. Il sert donc de relais
   // quand les gratuits flanchent — ce qui arrive, le palier gratuit de
   // Gemini rendant des 503 aux heures de pointe.
+  // Le pack haute qualité passe juste avant l'embarqué : même absence de
+  // réseau, bien meilleure phrase. Absent, il se déclare indisponible.
   return config.offlineFirst
-    ? [memoireEngine, mlkitEngine, gemini, deepl, claude]
-    : [gemini, deepl, claude, memoireEngine, mlkitEngine];
+    ? [memoireEngine, gemmaEngine, mlkitEngine, gemini, deepl, claude]
+    : [gemini, deepl, claude, memoireEngine, gemmaEngine, mlkitEngine];
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Linking,
   Modal,
@@ -16,6 +16,10 @@ import { theme } from "../theme.ts";
 import {
   dernierEchecClaude,
   dernierEchecGemini,
+  annulerPack,
+  packGemma,
+  supprimerPack,
+  telechargerPack,
   tailleMemoire,
   viderMemoire,
   type Formality,
@@ -323,6 +327,8 @@ export function SettingsSheet({
             </Text>
           )}
 
+          <PackLigne />
+
           <View style={styles.brique}>
             <View
               style={[
@@ -380,6 +386,55 @@ export function SettingsSheet({
  * l'on perd. Les deux sont nécessaires : une pastille seule n'explique
  * rien, un paragraphe seul ne se lit pas.
  */
+/**
+ * Le pack hors ligne haute qualité : facultatif, lourd, et dit comme tel.
+ *
+ * Son état vit hors de React : le téléchargement dure de longues minutes
+ * et doit survivre à la fermeture de ce panneau.
+ */
+function PackLigne() {
+  const pack = useSyncExternalStore(packGemma.subscribe, packGemma.get);
+  const encours = pack.progres !== null;
+
+  return (
+    <View style={styles.brique}>
+      <View
+        style={[
+          styles.pastille,
+          { backgroundColor: pack.present ? theme.ok : theme.textFaint },
+        ]}
+      />
+      <View style={styles.optionTexte}>
+        <Text style={styles.optionNom}>Pack haute qualité (facultatif)</Text>
+        <Text style={styles.optionAide}>
+          {pack.present
+            ? "Installé. Sans réseau, la phrase finale passe par ce modèle : bien plus juste, mais compte quelques secondes par phrase."
+            : encours
+              ? `Téléchargement : ${Math.round((pack.progres ?? 0) * 100)} %. Garde l'application ouverte.`
+              : "Un vrai modèle de traduction sur le téléphone. 2,5 Go à télécharger une fois, en Wi-Fi, application ouverte. Conseillé avec 8 Go de mémoire vive ou plus."}
+        </Text>
+        {pack.erreur ? (
+          <Text style={styles.optionAide} selectable>
+            {pack.erreur}
+          </Text>
+        ) : null}
+        <Pressable
+          onPress={() =>
+            void (pack.present ? supprimerPack() : encours ? annulerPack() : telechargerPack())
+          }
+          hitSlop={8}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.lienLigne, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={styles.lien}>
+            {pack.present ? "Supprimer le pack" : encours ? "Annuler" : "Télécharger le pack"}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 function BriqueLigne({ brique }: { brique: Brique }) {
   const etat = ETATS[brique.etat];
   return (

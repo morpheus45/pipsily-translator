@@ -55,7 +55,7 @@
         "expo-build-properties",
         {
           "android": {
-            "extraProguardRules": "# ML Kit instancie ses composants par reflexion : sans constructeur, tout le moteur embarque rend null.\n-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }\n"
+            "extraProguardRules": "# ML Kit instancie ses composants par reflexion : sans constructeur, tout le moteur embarque rend null.\n-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }\n# llama.rn est appele depuis le code natif : sans cette regle, le pack hors ligne haute qualite ne se charge pas.\n-keep class com.rnllama.** { *; }\n"
           }
         }
       ]

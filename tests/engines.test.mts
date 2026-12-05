@@ -29,6 +29,27 @@ let surchargesRestantes = 0;
 /** Modèles réellement demandés à l'API, dans l'ordre. */
 let modelesAppeles: string[] = [];
 
+/** Le pack hors ligne haute qualité est-il sur le disque ? */
+let packSurDisque = false;
+/** Ce que le modèle du pack répond. null = il plante. */
+let gemmaRepond: string | null = "Gemma";
+let invitesGemma: string[] = [];
+
+mock.module("llama.rn", {
+  namedExports: {
+    initLlama: async () => ({
+      completion: async ({ prompt }: { prompt: string }) => {
+        appels.push("gemma");
+        invitesGemma.push(prompt);
+        if (gemmaRepond === null) throw new Error("mémoire insuffisante");
+        return { text: ` ${gemmaRepond}\n` };
+      },
+      stopCompletion: async () => {},
+      release: async () => {},
+    }),
+  },
+});
+
 mock.module("expo-mlkit-translation", {
   namedExports: {
     ExpoMlkitTranslationModule: {
@@ -58,7 +79,22 @@ mock.module("expo-file-system", {
     },
     File: class {
       exists = false;
-      constructor(..._args: unknown[]) {}
+      size = 0;
+      uri = "file:///documents/pack.gguf";
+      constructor(..._args: unknown[]) {
+        // Le pack haute qualité : présent ou non selon le test.
+        if (String(_args[1]) === "translategemma-4b-it-Q4_K_M.gguf" && packSurDisque) {
+          this.exists = true;
+          this.size = 2_490_000_000;
+        }
+      }
+      static async downloadFileAsync(_url: string, cible: { size: number }) {
+        cible.size = 2_490_000_000;
+      }
+      async move() {
+        packSurDisque = true;
+      }
+      delete() {}
       create() {
         this.exists = true;
       }
@@ -576,4 +612,64 @@ test("une traduction de Claude est gardée pour le hors-ligne", async () => {
 
   assert.equal(horsLigne.engine, "memoire");
   assert.equal(horsLigne.text, "Claude");
+});
+
+// --- Pack hors ligne haute qualité ----------------------------------------
+
+const { verifierPack, telechargerPack, packGemma } = await import("../src/engines/gemma.ts");
+
+test("sans le pack, rien ne change : l'embarqué traduit", async () => {
+  packSurDisque = false;
+  verifierPack();
+
+  const r = await translate(demande({ text: "sans pack" }), SANS_CLE);
+
+  assert.equal(r.engine, "mlkit");
+  assert.ok(!appels.includes("gemma"));
+});
+
+test("le pack téléchargé traduit la phrase finale avant l'embarqué", async () => {
+  await telechargerPack();
+  assert.equal(packGemma.get().present, true);
+  invitesGemma = [];
+
+  const r = await translate(demande({ text: "où est la gare" }), SANS_CLE);
+
+  assert.equal(r.engine, "gemma");
+  assert.equal(r.text, "Gemma");
+  // La consigne officielle du modèle, au saut de ligne près.
+  assert.equal(
+    invitesGemma[0],
+    "<start_of_turn>user\nYou are a professional French (fr) to English (en) translator. " +
+      "Your goal is to accurately convey the meaning and nuances of the original French text " +
+      "while adhering to English grammar, vocabulary, and cultural sensitivities.\n" +
+      "Produce only the English translation, without any additional explanations or commentary. " +
+      "Please translate the following French text into English:\n\n\n" +
+      "où est la gare<end_of_turn>\n<start_of_turn>model\n",
+  );
+});
+
+test("le pack ne traduit jamais pendant la dictée, et passe après les moteurs en ligne", async () => {
+  packSurDisque = true;
+  verifierPack();
+
+  const apercu = await translate(demande({ text: "aperçu", interim: true }), SANS_CLE);
+  assert.equal(apercu.engine, "mlkit");
+
+  const enLigne = await translate(demande({ text: "en ligne" }), AVEC_CLES);
+  assert.equal(enLigne.engine, "gemini");
+  assert.ok(!appels.includes("gemma"));
+});
+
+test("si le pack plante, l'embarqué reprend la phrase", async () => {
+  packSurDisque = true;
+  verifierPack();
+  gemmaRepond = null;
+
+  const r = await translate(demande({ text: "pack en panne" }), SANS_CLE);
+
+  gemmaRepond = "Gemma";
+  packSurDisque = false;
+  verifierPack();
+  assert.equal(r.engine, "mlkit");
 });
