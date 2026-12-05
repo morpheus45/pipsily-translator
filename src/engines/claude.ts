@@ -128,9 +128,10 @@ export function claudeEngine(cle: string | null, modele: string): Engine {
       let reponse = await appeler(cle, modele, request, !effortRefuse);
 
       // Modèle qui ignore `output_config` : on retente sans, une seule fois.
+      // Retenu seulement si l'essai sans passe : un 400 a d'autres causes.
       if (reponse && reponse.status === 400 && !effortRefuse) {
-        effortRefuse = true;
         reponse = await appeler(cle, modele, request, false);
+        effortRefuse = reponse?.status !== 400;
       }
 
       // Indisponibilité passagère : on reprend brièvement, comme pour Gemini.

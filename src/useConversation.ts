@@ -10,6 +10,7 @@ import {
 import type { Language } from "./languages.ts";
 import { choisirVoix } from "./voix.ts";
 import {
+  dernierEchecClaude,
   dernierEchecGemini,
   dernierEchecMlkit,
   translate,
@@ -39,14 +40,15 @@ function echecTraduction(config: EngineConfig, echec: EchecMlkit | null): string
   if (echec === "module") {
     return "Le traducteur embarqué est absent de cette version. Ajoute une clé pour traduire.";
   }
-  if (config.geminiKey || config.deeplKey) {
+  if (config.geminiKey || config.deeplKey || config.claudeKey) {
     // Le motif exact plutôt qu'« il n'a pas répondu » : une clé refusée,
     // un modèle inconnu et un quota épuisé appellent trois gestes
     // différents, et seul le premier mot de la cause les distingue.
-    const motif = dernierEchecGemini();
-    return motif
-      ? `Gemini n'a pas traduit — ${motif}`
-      : "Le service de traduction n'a pas répondu. Vérifie le réseau.";
+    const gemini = config.geminiKey ? dernierEchecGemini() : null;
+    const claude = config.claudeKey ? dernierEchecClaude() : null;
+    if (gemini) return `Gemini n'a pas traduit — ${gemini}`;
+    if (claude) return `Claude n'a pas traduit — ${claude}`;
+    return "Le service de traduction n'a pas répondu. Vérifie le réseau.";
   }
   if (echec === "modele") {
     return "Modèles hors ligne absents et aucune clé configurée. Appuie sur ✦ pour les télécharger.";

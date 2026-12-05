@@ -13,7 +13,7 @@ C'est le principe du Vasco Translator Q1, sur un téléphone Android.
 C'est le point sur lequel l'application est construite, et il mérite d'être
 dit franchement : **il n'existe pas de traduction grammaticalement aboutie
 qui soit à la fois gratuite, hors ligne et instantanée.** L'application
-range donc quatre moteurs du meilleur au dernier recours, essaie dans
+range donc cinq moteurs du meilleur au dernier recours, essaie dans
 l'ordre, et s'arrête au premier qui répond.
 
 | Moteur | Qualité | Réseau | Ce qu'il apporte |
@@ -166,7 +166,7 @@ npm start
 | --- | --- |
 | `App.tsx` | Les deux panneaux, la barre centrale, le bandeau d'erreur |
 | `src/useConversation.ts` | Un tour de parole : écouter → transcrire → traduire → dire |
-| `src/engines/` | Les quatre moteurs et la cascade entre eux |
+| `src/engines/` | Les cinq moteurs et la cascade entre eux |
 | `src/settings.ts` | Clés d'API (coffre chiffré) et préférences |
 | `src/offline.ts` | Les trois briques hors ligne : état et téléchargement |
 | `src/engines/memoire.ts` | Mémoire des traductions soignées, sur le disque |
@@ -220,7 +220,7 @@ ne rogne rien d'essentiel.
 
 ```bash
 npm run typecheck    # application + tests
-npm test             # 19 tests, sans téléphone ni émulateur
+npm test             # 37 tests, sans téléphone ni émulateur
 npx expo-doctor      # cohérence du projet Expo
 ```
 
@@ -243,7 +243,7 @@ jusqu'à l'usage réel :
 Vérifié ici :
 
 - TypeScript compile sans erreur, application et tests.
-- Les 19 tests passent.
+- Les 37 tests passent.
 - `npx expo-doctor` : 20 contrôles sur 20.
 - **Metro bundle l'application entière** (997 modules) : tout le graphe
   d'imports se résout réellement.
