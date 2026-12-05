@@ -61,7 +61,7 @@
       ]
     ],
     "icon": "./assets/icon.png",
-    "primaryColor": "#4DA6FF",
+    "primaryColor": "#3FD6FF",
     "description": "Traduction de conversation en face à face, à l'écrit et à l'oral, dans 59 langues.",
     "web": {
       "favicon": "./assets/favicon.png"
