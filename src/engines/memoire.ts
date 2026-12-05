@@ -5,7 +5,7 @@ import type { Engine, EngineId, TranslationRequest } from "./types.ts";
 /**
  * Mémoire de traduction.
  *
- * Tout ce que Gemini ou DeepL produisent de bon est gardé sur l'appareil.
+ * Tout ce que Gemini, DeepL ou Claude produisent de bon est gardé sur l'appareil.
  * Hors réseau, une phrase déjà rencontrée ressort telle quelle, avec sa
  * grammaire et son registre, au lieu de retomber sur le mot à mot du
  * moteur embarqué. L'application s'améliore donc à l'usage : plus on s'en
@@ -32,7 +32,7 @@ export type Souvenir = {
 };
 
 /** Seuls les moteurs grammaticaux méritent d'être gardés. */
-const MEMORISABLES: ReadonlySet<EngineId> = new Set<EngineId>(["gemini", "deepl"]);
+const MEMORISABLES: ReadonlySet<EngineId> = new Set<EngineId>(["gemini", "deepl", "claude"]);
 
 let table = new Map<string, Souvenir>();
 let chargee = false;
