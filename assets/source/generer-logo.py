@@ -35,7 +35,7 @@ DEFS = f"""  <defs>
       <stop offset="0" stop-color="#26307A"/><stop offset="1" stop-color="#0B1030"/>
     </linearGradient>
     <linearGradient id="gReflet" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/><stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="gBlanc" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#BFD8FF"/>
@@ -45,17 +45,32 @@ DEFS = f"""  <defs>
     </filter>
   </defs>"""
 
-# Relief 3D : ombre portée, tranche violette (épaisseur), face bombée
-# avec reflet en haut, flèches blanches posées avec leur ombre.
-DESSIN = f"""    <path d="{BULLE}" fill="#000" opacity="0.55" transform="translate(0,80)" filter="url(#fFlou)"/>
-    <path d="{BULLE}" fill="#2A1460" stroke="#3B1D8C" stroke-width="40" stroke-linejoin="round" transform="translate(0,50)"/>
-    <path d="{BULLE}" fill="none" stroke="url(#gNeon)" stroke-width="70" filter="url(#fFlou)"/>
-    <path d="{BULLE}" fill="url(#gFace)"/>
-    <path d="{BULLE}" fill="url(#gReflet)"/>
-    <path d="{BULLE}" fill="none" stroke="url(#gNeon)" stroke-width="40" stroke-linejoin="round"/>
-    <path d="{FLECHES}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,18)"/>
-    <path d="{FLECHES}" fill="none" stroke="#B9E9FF" stroke-width="80" stroke-linecap="round" stroke-linejoin="round" filter="url(#fFlou)" opacity="0.6"/>
-    <path d="{FLECHES}" fill="none" stroke="url(#gBlanc)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>"""
+# Relief 3D appuyé : la bulle et les flèches sont « extrudées » par
+# couches empilées (tranche épaisse qui s'éclaircit vers le haut),
+# avec ombre portée, face bombée et reflet brillant.
+EP, EPF = 90, 30                      # épaisseur de la bulle, des flèches
+def tranche(d, ep, n, c0, c1, attrs):
+    couches = []
+    for i in range(n, 0, -1):
+        t = i / n
+        c = "#" + "".join(f"{round(int(c0[j:j+2],16)*t + int(c1[j:j+2],16)*(1-t)):02X}" for j in (1, 3, 5))
+        couches.append(f'    <path d="{d}" {attrs.format(c=c)} transform="translate(0,{ep*t:.1f})"/>')
+    return "\n".join(couches)
+
+TRAIT = 'fill="none" stroke="{c}" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"'
+DESSIN = "\n".join([
+    f'    <path d="{BULLE}" fill="#000" opacity="0.7" transform="translate(0,{EP+40})" filter="url(#fFlou)"/>',
+    tranche(BULLE, EP, 18, "#1A0B45", "#5B34D6", 'fill="{c}" stroke="{c}" stroke-width="40" stroke-linejoin="round"'),
+    f'    <path d="{BULLE}" fill="none" stroke="url(#gNeon)" stroke-width="70" filter="url(#fFlou)"/>',
+    f'    <path d="{BULLE}" fill="url(#gFace)"/>',
+    f'    <path d="{BULLE}" fill="url(#gReflet)"/>',
+    f'    <path d="{BULLE}" fill="none" stroke="url(#gNeon)" stroke-width="40" stroke-linejoin="round"/>',
+    f'    <path d="M 300,200 L 724,200" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="18" stroke-linecap="round"/>',
+    f'    <path d="{FLECHES}" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="60" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,{EPF+16})" filter="url(#fFlou)"/>',
+    tranche(FLECHES, EPF, 8, "#3A4A8C", "#9FB4E8", TRAIT),
+    f'    <path d="{FLECHES}" fill="none" stroke="#B9E9FF" stroke-width="80" stroke-linecap="round" stroke-linejoin="round" filter="url(#fFlou)" opacity="0.45"/>',
+    f'    <path d="{FLECHES}" {TRAIT.format(c="url(#gBlanc)")}/>',
+])
 
 def cadre(occupation):
     """Le dessin occupe `occupation` du canvas, centré sur son étendue réelle."""
