@@ -103,19 +103,14 @@ const SONDE = "bonjour";
 /**
  * Ce modèle est-il sur l'appareil ? `null` quand on ne peut pas le savoir.
  *
- * Constaté sur l'appareil : `hasDownloadedModel` lève une
- * NullPointerException à chaque appel, le module natif n'étant pas
- * compatible avec cette version d'Expo. Répondre « non » revenait à
- * affirmer que les modèles manquaient alors qu'ils étaient peut-être
- * déjà là — et plus aucun téléchargement ne pouvait jamais réussir aux
- * yeux de l'application.
+ * Un échec de l'inventaire n'est pas retenu comme message : appelé juste
+ * après une traduction ratée, il écraserait la vraie cause à l'écran.
  */
 export async function modelePresent(langue: Language): Promise<boolean | null> {
   if (moduleAbsent) return false;
   try {
     return await ExpoMlkitTranslationModule.hasDownloadedModel(langue.mlkit);
-  } catch (e) {
-    retenir(e);
+  } catch {
     return null;
   }
 }
@@ -143,9 +138,8 @@ export async function paireHorsLigne(
  * ML Kit n'expose pas de téléchargement explicite : une traduction à vide
  * déclenche `downloadModelIfNeeded()`, qui ramène les deux modèles.
  *
- * La preuve du succès est cette traduction elle-même, et non l'inventaire
- * — celui-ci plante sur certains appareils, et s'y fier condamnait le
- * hors-ligne sans appel. Si le mot sonde revient traduit, c'est que le
+ * La preuve du succès est cette traduction elle-même, et non l'inventaire.
+ * Si le mot sonde revient traduit, c'est que le
  * modèle est là : aucun autre moteur n'intervient ici.
  */
 export async function prechargerPaire(from: Language, to: Language): Promise<boolean> {

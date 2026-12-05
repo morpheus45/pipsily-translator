@@ -7,7 +7,7 @@ import {
   REPRISES,
   registrePour,
 } from "./commun.ts";
-import { fetchWithTimeout, type Engine, type TranslationRequest } from "./types.ts";
+import { echecReseau, fetchWithTimeout, type Engine, type TranslationRequest } from "./types.ts";
 
 /**
  * Traduction par un modèle de langue complet.
@@ -151,9 +151,11 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
 
       // Un modèle qui ignore `thinkingConfig` rejette la requête : on retente
       // sans, une fois, puis on s'en souvient.
+      // Seulement si l'essai sans passe : un 400 a d'autres causes, dont
+      // une clé invalide.
       if (reponse && reponse.status === 400 && !budgetReflexionRefuse) {
-        budgetReflexionRefuse = true;
         reponse = await appeler(cle, vise, request, false);
+        budgetReflexionRefuse = reponse?.status !== 400;
       }
 
       // Modèle inconnu : essayer les replis plutôt que d'abandonner sur un
@@ -173,7 +175,7 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
       }
 
       if (!reponse) {
-        dernierEchec = "Pas de réponse : réseau indisponible ou délai de 12 s dépassé.";
+        dernierEchec = `Pas de réponse de Gemini. ${echecReseau() ?? ""}`.trim();
         return null;
       }
 
@@ -198,7 +200,7 @@ export function geminiEngine(cle: string | null, modele: string): Engine {
 
         const candidat = corps.candidates?.[0];
         // Une réponse tronquée donnerait une phrase coupée en plein milieu.
-        if (candidat?.finishReason && !["STOP", "MAX_TOKENS"].includes(candidat.finishReason)) {
+        if (candidat?.finishReason && candidat.finishReason !== "STOP") {
           dernierEchec = `Réponse écartée par le modèle (${candidat.finishReason}).`;
           return null;
         }

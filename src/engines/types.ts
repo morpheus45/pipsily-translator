@@ -100,6 +100,13 @@ export function trivial(request: TranslationRequest): string | null {
 
 /** Abandonne une requête réseau qui traîne : en conversation, une
  *  traduction qui arrive au bout de dix secondes ne sert plus à rien. */
+let dernierEchecReseau: string | null = null;
+
+/** Pourquoi le dernier appel n'a reçu aucune réponse, en clair. */
+export function echecReseau(): string | null {
+  return dernierEchecReseau;
+}
+
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -108,8 +115,14 @@ export async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } catch {
+    const reponse = await fetch(url, { ...init, signal: controller.signal });
+    dernierEchecReseau = null;
+    return reponse;
+  } catch (e) {
+    // Délai dépassé et connexion impossible n'appellent pas le même geste.
+    dernierEchecReseau = controller.signal.aborted
+      ? `Délai de ${Math.round(ms / 1000)} s dépassé : le service n'a pas répondu à temps.`
+      : `Connexion impossible : ${e instanceof Error ? e.message : String(e)}`.slice(0, 300);
     return null;
   } finally {
     clearTimeout(timer);

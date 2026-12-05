@@ -128,7 +128,7 @@ export default function App() {
     // Sans modèle téléchargé il ne rendra pourtant rien, et seul le
     // secours réseau répondrait : l'annoncer « prêt » serait mentir.
     if (prevu === "mlkit" && !offline.pret) {
-      return { texte: "Modèles non téléchargés — appuie sur ✦", couleur: theme.bottom.accent };
+      return { texte: "Hors ligne incomplet — appuie sur ✦", couleur: theme.bottom.accent };
     }
 
     const soignee = ENGINE_QUALITY[prevu] === "soignee";

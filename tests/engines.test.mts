@@ -126,6 +126,7 @@ globalThis.fetch = fauxFetch;
 const {
   translate,
   viderCache,
+  dernierEchecGemini,
   paireHorsLigne,
   prechargerPaire,
   moteurPrevu,
@@ -497,4 +498,68 @@ test("Claude reste derrière les moteurs gratuits", async () => {
 
   assert.equal(r.engine, "gemini");
   assert.ok(!appels.includes("claude"), "aucun appel facturé tant que le gratuit répond");
+});
+
+test("sans réponse, l'écran dit si c'est le délai ou la connexion", async () => {
+  globalThis.fetch = (async () => {
+    throw new TypeError("Network request failed");
+  }) as unknown as typeof fetch;
+
+  await translate(demande(), { ...AVEC_CLES, deeplKey: null, claudeKey: null });
+
+  assert.match(dernierEchecGemini() ?? "", /Connexion impossible : Network request failed/);
+});
+
+test("la phrase finale ne reprend pas l'aperçu approximatif de la dictée", async () => {
+  // Le dernier aperçu et la phrase finale ont très souvent le même texte.
+  // Le cache rendait alors le mot à mot de l'aperçu, sans jamais appeler
+  // le moteur soigné : une clé configurée ne servait presque à rien.
+  const texte = "bonjour comment allez-vous";
+  await translate(demande({ text: texte, interim: true }), AVEC_CLES);
+
+  const r = await translate(demande({ text: texte }), AVEC_CLES);
+
+  assert.equal(r.engine, "gemini");
+});
+
+test("un repli passager sur l'embarqué n'est pas resservi une fois le réseau revenu", async () => {
+  const texte = "où est la gare";
+  geminiRepond = null;
+  deeplRepond = null;
+  assert.equal((await translate(demande({ text: texte }), AVEC_CLES)).engine, "mlkit");
+
+  geminiRepond = "Gemini";
+  assert.equal((await translate(demande({ text: texte }), AVEC_CLES)).engine, "gemini");
+});
+
+test("un 400 étranger à la réflexion ne la rallume pas pour toute la session", async () => {
+  // Gemini rend 400 pour une clé invalide. L'ancien code en concluait que
+  // le modèle refusait `thinkingConfig` et ne le renvoyait plus jamais.
+  const corps: string[] = [];
+  let refuse = true;
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    corps.push(String(init.body));
+    return refuse
+      ? reponse({ error: { message: "API key not valid" } }, false, 400)
+      : reponse({ candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }] });
+  }) as unknown as typeof fetch;
+
+  const config = { ...AVEC_CLES, deeplKey: null };
+  await translate(demande(), config);
+  refuse = false;
+  corps.length = 0;
+  await translate(demande(), config);
+
+  assert.match(corps[0], /thinkingBudget/);
+});
+
+test("une réponse Gemini tronquée n'est pas lue à voix haute", async () => {
+  globalThis.fetch = (async (url: string) =>
+    String(url).includes("generativelanguage")
+      ? reponse({ candidates: [{ content: { parts: [{ text: "Hello, how" }] }, finishReason: "MAX_TOKENS" }] })
+      : reponse({ translations: [{ text: "DeepL" }] })) as unknown as typeof fetch;
+
+  const r = await translate(demande(), AVEC_CLES);
+
+  assert.equal(r.engine, "deepl");
 });

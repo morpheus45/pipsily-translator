@@ -76,7 +76,13 @@ function chaine(config: EngineConfig): Engine[] {
     : [gemini, deepl, claude, memoireEngine, mlkitEngine];
 }
 
-/** Pendant la dictée, la même phrase partielle revient plusieurs fois. */
+/**
+ * Pendant la dictée, la même phrase partielle revient plusieurs fois.
+ *
+ * Seuls les aperçus passent par ce cache. La phrase finale porte souvent
+ * le même texte que le dernier aperçu : la servir d'ici rendait le mot à
+ * mot de l'embarqué sans jamais appeler le moteur soigné.
+ */
 const cache = new Map<string, TranslationResult>();
 const CACHE_MAX = 300;
 
@@ -100,7 +106,7 @@ export async function translate(
   if (court !== null) return { text: court, engine: "mlkit" };
 
   const cle = cleCache(request);
-  const connu = cache.get(cle);
+  const connu = request.interim ? cache.get(cle) : undefined;
   if (connu) return connu;
 
   for (const moteur of chaine(config)) {
@@ -123,8 +129,10 @@ export async function translate(
     memoriser(request, texte, moteur.id);
 
     const resultat: TranslationResult = { text: texte, engine: moteur.id };
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-    cache.set(cle, resultat);
+    if (request.interim) {
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+      cache.set(cle, resultat);
+    }
     return resultat;
   }
 

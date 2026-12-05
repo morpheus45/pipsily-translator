@@ -13,7 +13,7 @@ C'est le principe du Vasco Translator Q1, sur un téléphone Android.
 C'est le point sur lequel l'application est construite, et il mérite d'être
 dit franchement : **il n'existe pas de traduction grammaticalement aboutie
 qui soit à la fois gratuite, hors ligne et instantanée.** L'application
-range donc quatre moteurs du meilleur au dernier recours, essaie dans
+range donc cinq moteurs du meilleur au dernier recours, essaie dans
 l'ordre, et s'arrête au premier qui répond.
 
 | Moteur | Qualité | Réseau | Ce qu'il apporte |
@@ -166,7 +166,7 @@ npm start
 | --- | --- |
 | `App.tsx` | Les deux panneaux, la barre centrale, le bandeau d'erreur |
 | `src/useConversation.ts` | Un tour de parole : écouter → transcrire → traduire → dire |
-| `src/engines/` | Les quatre moteurs et la cascade entre eux |
+| `src/engines/` | Les cinq moteurs et la cascade entre eux |
 | `src/settings.ts` | Clés d'API (coffre chiffré) et préférences |
 | `src/offline.ts` | Les trois briques hors ligne : état et téléchargement |
 | `src/engines/memoire.ts` | Mémoire des traductions soignées, sur le disque |
@@ -187,6 +187,12 @@ entend la voix de synthèse et transcrit la traduction qu'il vient de lire.
 
 **Le niveau sonore ne passe jamais par un état React.** Il change dix fois
 par seconde ; il vit dans une valeur partagée Reanimated, sur le thread UI.
+
+**R8 doit garder les constructeurs des composants ML Kit.** ML Kit les crée
+par réflexion ; la règle livrée par Firebase ne garde pas `<init>()`, et R8
+les supprime. Tout le moteur embarqué rendait alors une
+NullPointerException en build de production, jamais en debug. La règle est
+dans `app.json` (`expo-build-properties`).
 
 ### Les codes de langue, le piège principal
 
@@ -214,7 +220,7 @@ ne rogne rien d'essentiel.
 
 ```bash
 npm run typecheck    # application + tests
-npm test             # 19 tests, sans téléphone ni émulateur
+npm test             # 37 tests, sans téléphone ni émulateur
 npx expo-doctor      # cohérence du projet Expo
 ```
 
@@ -237,7 +243,7 @@ jusqu'à l'usage réel :
 Vérifié ici :
 
 - TypeScript compile sans erreur, application et tests.
-- Les 19 tests passent.
+- Les 37 tests passent.
 - `npx expo-doctor` : 20 contrôles sur 20.
 - **Metro bundle l'application entière** (997 modules) : tout le graphe
   d'imports se résout réellement.
@@ -278,11 +284,6 @@ production, sur l'appareil le plus lent visé.
   développement d'Expo. Rien de cela n'entre dans l'APK.
 - Le téléchargement du pack de dictée demande Android 13 ou plus. En
   dessous, il faut passer par les réglages de Google.
-- `hasDownloadedModel` du module ML Kit lève une NullPointerException sur
-  certains appareils : il n'est pas compatible avec cette version
-  d'Expo. L'inventaire des modèles y est donc inutilisable, et c'est une
-  traduction sonde qui sert de preuve. L'écran affiche « Inconnu » plutôt
-  que d'affirmer une absence qu'il ne peut pas constater.
 - Le palier gratuit de Gemini rend des HTTP 503 aux heures de pointe. Le
   moteur reprend deux fois, puis rend la main ; une clé DeepL en second
   couvre ces creux.

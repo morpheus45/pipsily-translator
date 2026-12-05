@@ -50,7 +50,15 @@
           ]
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# ML Kit instancie ses composants par reflexion : sans constructeur, tout le moteur embarque rend null.\n-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }\n"
+          }
+        }
+      ]
     ],
     "icon": "./assets/icon.png",
     "primaryColor": "#4DA6FF",
