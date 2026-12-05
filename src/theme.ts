@@ -1,27 +1,28 @@
 import { cubicBezier } from "react-native-reanimated";
 
 /**
- * Thème sombre. Deux accents, un par côté de l'écran : en conversation,
+ * Thème sombre bleu nuit, accents néon cyan et violet (style Pipsily).
+ * Deux accents, un par côté de l'écran : en conversation,
  * chacun doit reconnaître « son » côté d'un coup d'œil, sans lire.
  */
 export const theme = {
-  bg: "#0B0D12",
-  panel: "#13161F",
-  panelActive: "#191D28",
-  border: "#232834",
+  bg: "#0A0E1F",
+  panel: "#121836",
+  panelActive: "#1A2150",
+  border: "#2A3266",
   text: "#F2F4F8",
-  textDim: "#8E97AA",
-  textFaint: "#5A6274",
+  textDim: "#8F99C2",
+  textFaint: "#5A628C",
   danger: "#F2555A",
   ok: "#38C97F",
 
   top: {
-    accent: "#4DA6FF",
-    glow: "rgba(77, 166, 255, 0.22)",
+    accent: "#3FD6FF",
+    glow: "rgba(63, 214, 255, 0.22)",
   },
   bottom: {
-    accent: "#FFB23D",
-    glow: "rgba(255, 178, 61, 0.22)",
+    accent: "#9B6BFF",
+    glow: "rgba(155, 107, 255, 0.26)",
   },
 } as const;
 
