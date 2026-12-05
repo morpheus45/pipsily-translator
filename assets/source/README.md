@@ -1,7 +1,8 @@
 # Logo
 
-Le logo est une bulle de parole partagée en deux couleurs : une
-conversation, deux langues.
+Le logo est une bulle de parole en relief 3D, contour néon cyan → violet
+sur fond bleu nuit (le style de Pipsily et Pipsily Pro), avec deux flèches
+blanches opposées : une conversation, deux langues.
 
 Tout est dérivé de `generer-logo.py`, qui calcule la géométrie et écrit les
 trois SVG. Rien n'est dessiné à la main : la queue de la bulle, la ligne de
@@ -25,8 +26,8 @@ Android soient refaites.
 ## Contraintes respectées
 
 - **Lisible à 48 px.** C'est la taille où une icône se joue. Les détails qui
-  n'y survivent pas ont été retirés : c'est pourquoi il y a une seule bulle
-  et non deux, et aucun texte.
+  n'y survivent pas ont été retirés : c'est pourquoi il y a une seule bulle,
+  deux flèches épaisses et aucun texte.
 - **Zone sûre de l'icône adaptative.** Android peut rogner l'avant-plan en
   cercle ou en squircle ; le dessin tient dans les 66 % centraux.
 - `icon.png` est opaque, `adaptive-icon.png` transparent — le fond vient de

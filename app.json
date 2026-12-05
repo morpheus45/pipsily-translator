@@ -20,7 +20,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B0D12"
+        "backgroundColor": "#0A0E1F"
       }
     },
     "ios": {
@@ -37,7 +37,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#0B0D12"
+          "backgroundColor": "#0A0E1F"
         }
       ],
       [

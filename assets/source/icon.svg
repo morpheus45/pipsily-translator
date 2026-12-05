@@ -1,30 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="gFond" x1="0" y1="0" x2="0.3" y2="1">
-      <stop offset="0" stop-color="#171D2D"/><stop offset="1" stop-color="#080B12"/>
+      <stop offset="0" stop-color="#141A3A"/><stop offset="1" stop-color="#05070F"/>
     </linearGradient>
-    <linearGradient id="gBleu" x1="0.1" y1="0" x2="0.7" y2="1">
-      <stop offset="0" stop-color="#8FCDFF"/><stop offset="1" stop-color="#2C86E3"/>
+    <linearGradient id="gNeon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3FD6FF"/><stop offset="1" stop-color="#8C5BFF"/>
     </linearGradient>
-    <linearGradient id="gAmbre" x1="0.2" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#FFD98F"/><stop offset="1" stop-color="#EF9310"/>
-    </linearGradient>
-    <radialGradient id="gHalo" cx="0.45" cy="0.3" r="0.72">
-      <stop offset="0" stop-color="#5BB0FF" stop-opacity="0.20"/>
-      <stop offset="1" stop-color="#5BB0FF" stop-opacity="0"/>
+    <radialGradient id="gHalo" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#8C5BFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#8C5BFF" stop-opacity="0"/>
     </radialGradient>
-    <clipPath id="cBulle"><path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z"/></clipPath>
-    <clipPath id="cBas"><path d="M 60,700 C 320,640 560,360 980,180 L 980,1000 L 60,1000 Z"/></clipPath>
+    <linearGradient id="gFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26307A"/><stop offset="1" stop-color="#0B1030"/>
+    </linearGradient>
+    <linearGradient id="gReflet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gBlanc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#BFD8FF"/>
+    </linearGradient>
+    <filter id="fFlou" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
   </defs>
   <rect width="1024" height="1024" fill="url(#gFond)"/>
   <rect width="1024" height="1024" fill="url(#gHalo)"/>
-  <g transform="translate(-0.5,-37.5) scale(1.0009)">
-    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="url(#gBleu)"/>
-    <g clip-path="url(#cBas)">
-      <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="url(#gAmbre)"/>
-    </g>
-    <g clip-path="url(#cBulle)">
-      <path d="M 60,700 C 320,640 560,360 980,180" fill="none" stroke="#080B12" stroke-width="22"/>
-    </g>
+  <g transform="translate(52.1,18.9) scale(0.8982)">
+    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="#000" opacity="0.55" transform="translate(0,80)" filter="url(#fFlou)"/>
+    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="#2A1460" stroke="#3B1D8C" stroke-width="40" stroke-linejoin="round" transform="translate(0,50)"/>
+    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="none" stroke="url(#gNeon)" stroke-width="70" filter="url(#fFlou)"/>
+    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="url(#gFace)"/>
+    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="url(#gReflet)"/>
+    <path d="M 330,150 L 694,150 A 210,210 0 0 1 904,360 L 904,542 A 210,210 0 0 1 694,752 L 470,752 C 466,846 414,916 300,948 C 352,872 362,812 358,752 L 330,752 A 210,210 0 0 1 120,542 L 120,360 A 210,210 0 0 1 330,150 Z" fill="none" stroke="url(#gNeon)" stroke-width="40" stroke-linejoin="round"/>
+    <path d="M 320,370 L 690,370 M 600,290 L 690,370 L 600,450 M 704,540 L 334,540 M 424,460 L 334,540 L 424,620" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,18)"/>
+    <path d="M 320,370 L 690,370 M 600,290 L 690,370 L 600,450 M 704,540 L 334,540 M 424,460 L 334,540 L 424,620" fill="none" stroke="#B9E9FF" stroke-width="80" stroke-linecap="round" stroke-linejoin="round" filter="url(#fFlou)" opacity="0.6"/>
+    <path d="M 320,370 L 690,370 M 600,290 L 690,370 L 600,450 M 704,540 L 334,540 M 424,460 L 334,540 L 424,620" fill="none" stroke="url(#gBlanc)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>
