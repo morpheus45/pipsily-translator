@@ -17,6 +17,21 @@ import { matchesLocale, type Language } from "./languages.ts";
 /** Une voix retenue par langue. null = aucune voix dédiée trouvée. */
 const retenues = new Map<string, string | null>();
 
+/**
+ * Voix qui se sont tues à l'usage.
+ *
+ * Android liste aussi des voix qui ne peuvent pas parler : données non
+ * installées, ou voix « réseau » quand il n'y a pas de réseau. Rien dans
+ * le catalogue ne les distingue ; on ne l'apprend qu'à l'échec.
+ */
+const ecartees = new Set<string>();
+
+/** Cette voix n'a pas parlé : ne plus la choisir, pour aucune langue. */
+export function ecarterVoix(identifiant: string): void {
+  ecartees.add(identifiant);
+  for (const [cle, retenue] of retenues) if (retenue === identifiant) retenues.delete(cle);
+}
+
 let toutes: Speech.Voice[] | null = null;
 
 /**
@@ -61,8 +76,8 @@ export async function choisirVoix(langue: Language): Promise<string | null> {
   const connue = retenues.get(cle);
   if (connue) return connue;
 
-  const candidates = (await catalogue()).filter((v) =>
-    matchesLocale(langue, v.language),
+  const candidates = (await catalogue()).filter(
+    (v) => matchesLocale(langue, v.language) && !ecartees.has(v.identifier),
   );
 
   // Rien trouvé : on ne retient pas cette absence. Le moteur peut très

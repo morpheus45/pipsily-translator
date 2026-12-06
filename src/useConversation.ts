@@ -8,7 +8,7 @@ import {
 } from "expo-speech-recognition";
 
 import type { Language } from "./languages.ts";
-import { choisirVoix } from "./voix.ts";
+import { choisirVoix, ecarterVoix } from "./voix.ts";
 import {
   dernierEchecClaude,
   dernierEchecGemini,
@@ -61,6 +61,20 @@ function echecTraduction(config: EngineConfig, echec: EchecMlkit | null): string
  * avant de conclure soi-même avec le dernier texte entendu.
  */
 const GRACE_FIN = 700;
+
+/**
+ * Silence laissé entre la fermeture du micro et la lecture.
+ *
+ * Android joue un bip et garde la main sur le son tant que la
+ * reconnaissance n'est pas refermée : une lecture lancée dans cet
+ * intervalle part dans le vide. Elle marchait donc avec un moteur lent,
+ * et restait muette dès que la traduction arrivait tout de suite.
+ */
+const APRES_MICRO = 300;
+/** Plafond d'attente de cette fermeture, si l'événement ne vient jamais. */
+const ATTENTE_MICRO = 1500;
+
+const attendre = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export type Side = "top" | "bottom";
 export type Phase = "idle" | "listening" | "translating" | "speaking";
@@ -154,6 +168,9 @@ export function useConversation(
    * homonymies. Gardé en mémoire seulement : rien n'est écrit sur le disque.
    */
   const history = useRef<ContextLine[]>([]);
+  /** Résolue quand le micro du tour en cours s'est refermé. */
+  const microFerme = useRef<Promise<void>>(Promise.resolve());
+  const fermerMicro = useRef<() => void>(() => {});
 
   const speak = useCallback(async (text: string, language: Language) => {
     if (!text) return;
@@ -171,17 +188,26 @@ export function useConversation(
 
     // Voix choisie explicitement : sans cela Android en prend une au
     // hasard parmi celles de la langue, et change d'une phrase à l'autre.
-    const voix = await choisirVoix(language);
+    const dire = (voix: string | null) =>
+      Speech.speak(text, {
+        // Le code de langue seul : avec la région (« en-US »), le module
+        // Android rejette la valeur et parle dans la langue du téléphone.
+        language: language.tts.split("-")[0],
+        ...(voix ? { voice: voix } : {}),
+        rate: 0.95,
+        pitch: 1.0,
+        onDone: () => setPhase("idle"),
+        onStopped: () => setPhase("idle"),
+        onError: () => {
+          // La voix choisie n'a pas pu parler : on l'écarte et on laisse
+          // Android prendre la sienne, plutôt que de rester muet.
+          if (!voix) return setPhase("idle");
+          ecarterVoix(voix);
+          dire(null);
+        },
+      });
 
-    Speech.speak(text, {
-      language: language.tts,
-      ...(voix ? { voice: voix } : {}),
-      rate: 0.95,
-      pitch: 1.0,
-      onDone: () => setPhase("idle"),
-      onStopped: () => setPhase("idle"),
-      onError: () => setPhase("idle"),
-    });
+    dire(await choisirVoix(language));
   }, []);
 
   // --- Événements de reconnaissance -------------------------------------
@@ -291,7 +317,7 @@ export function useConversation(
     translate(
       { text: heard, from, to, context: history.current, formality, interim: false },
       config,
-    ).then((result) => {
+    ).then(async (result) => {
       if (turnSeq.current !== ticket) return;
 
       if (!result.text) {
@@ -310,6 +336,11 @@ export function useConversation(
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setPhase("speaking");
+
+      await Promise.race([microFerme.current, attendre(ATTENTE_MICRO)]);
+      await attendre(APRES_MICRO);
+      // Quelqu'un a repris la parole pendant l'attente.
+      if (turnSeq.current !== ticket) return;
       void speak(result.text, to);
     }).catch(() => {
       // Sans ce filet, une exception laissait le panneau sur « … » pour
@@ -323,6 +354,7 @@ export function useConversation(
   useSpeechRecognitionEvent("error", (event) => {
     // "aborted" est le résultat normal d'un arrêt volontaire.
     if (event.error === "aborted") return;
+    fermerMicro.current();
     setError(ERRORS[event.error] ?? `Erreur de reconnaissance (${event.error}).`);
     setPhase("idle");
     setActive(null);
@@ -343,6 +375,7 @@ export function useConversation(
     setActive(null);
     activeRef.current = null;
     volume.set(0);
+    fermerMicro.current();
     // Ne pas repasser en "idle" ici : la traduction ou la lecture peut être
     // encore en cours alors que le micro est déjà fermé.
     setPhase((current) => (current === "listening" ? "idle" : current));
@@ -407,6 +440,7 @@ export function useConversation(
       conclu.current = false;
       turnSide.current = side;
       activeRef.current = side;
+      microFerme.current = new Promise((r) => (fermerMicro.current = r));
       setActive(side);
       setTurn(null);
       setPhase("listening");
