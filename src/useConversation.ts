@@ -73,6 +73,8 @@ const GRACE_FIN = 700;
 const APRES_MICRO = 300;
 /** Plafond d'attente de cette fermeture, si l'événement ne vient jamais. */
 const ATTENTE_MICRO = 1500;
+/** Sans départ de la voix après ce délai, on relance avec celle d'Android. */
+const SANS_VOIX = 2500;
 
 const attendre = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -109,6 +111,8 @@ export type Conversation = {
   active: Side | null;
   turn: Turn | null;
   error: string | null;
+  /** Ce que la dernière lecture à voix haute a fait, pour le diagnostic. */
+  voixInfo: string;
   /** Niveau sonore 0→1, sur le thread UI. Jamais dans un state React. */
   volume: SharedValue<number>;
   listen: (side: Side) => Promise<void>;
@@ -128,6 +132,9 @@ export function useConversation(
   const [active, setActive] = useState<Side | null>(null);
   const [turn, setTurn] = useState<Turn | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Ce que la dernière lecture a réellement fait : sert au diagnostic. */
+  const [voixInfo, setVoixInfo] = useState("");
+  const finMicro = useRef(0);
 
   const volume = useSharedValue(0);
 
@@ -172,7 +179,7 @@ export function useConversation(
   const microFerme = useRef<Promise<void>>(Promise.resolve());
   const fermerMicro = useRef<() => void>(() => {});
 
-  const speak = useCallback(async (text: string, language: Language) => {
+  const speak = useCallback(async (text: string, language: Language, origine: string) => {
     if (!text) return;
 
     // Android laisse tomber l'énoncé quand stop() et speak() se suivent
@@ -188,7 +195,27 @@ export function useConversation(
 
     // Voix choisie explicitement : sans cela Android en prend une au
     // hasard parmi celles de la langue, et change d'une phrase à l'autre.
-    const dire = (voix: string | null) =>
+    const dire = (voix: string | null, essai = 1) => {
+      const lancee = Date.now();
+      let debut = 0;
+      const noter = (suite: string) =>
+        setVoixInfo(`${origine} · ${voix ?? "voix Android"} · ${suite}`);
+      // La voix choisie ne parle pas : on l'écarte et on laisse Android
+      // prendre la sienne, plutôt que de rester muet.
+      const repli = () => {
+        clearTimeout(garde);
+        if (!voix || essai > 1) return setPhase("idle");
+        ecarterVoix(voix);
+        dire(null, 2);
+      };
+      // Android accepte parfois la phrase sans jamais la dire, et sans
+      // signaler d'erreur. Sans départ au bout du délai, on recommence.
+      const garde = setTimeout(() => {
+        noter("pas démarrée");
+        Speech.stop();
+        setTimeout(repli, 150);
+      }, SANS_VOIX);
+      noter("lancée");
       Speech.speak(text, {
         // Le code de langue seul : avec la région (« en-US »), le module
         // Android rejette la valeur et parle dans la langue du téléphone.
@@ -196,16 +223,26 @@ export function useConversation(
         ...(voix ? { voice: voix } : {}),
         rate: 0.95,
         pitch: 1.0,
-        onDone: () => setPhase("idle"),
-        onStopped: () => setPhase("idle"),
+        onStart: () => {
+          clearTimeout(garde);
+          debut = Date.now();
+          noter(`départ ${debut - lancee} ms`);
+        },
+        onDone: () => {
+          clearTimeout(garde);
+          noter(`départ ${debut - lancee} ms, durée ${Date.now() - debut} ms`);
+          setPhase("idle");
+        },
+        // Arrêt volontaire : si c'est le garde qui a coupé, il relance.
+        onStopped: () => {
+          if (debut) setPhase("idle");
+        },
         onError: () => {
-          // La voix choisie n'a pas pu parler : on l'écarte et on laisse
-          // Android prendre la sienne, plutôt que de rester muet.
-          if (!voix) return setPhase("idle");
-          ecarterVoix(voix);
-          dire(null);
+          noter("erreur");
+          repli();
         },
       });
+    };
 
     dire(await choisirVoix(language));
   }, []);
@@ -341,7 +378,7 @@ export function useConversation(
       await attendre(APRES_MICRO);
       // Quelqu'un a repris la parole pendant l'attente.
       if (turnSeq.current !== ticket) return;
-      void speak(result.text, to);
+      void speak(result.text, to, `auto, ${Date.now() - finMicro.current} ms après le micro`);
     }).catch(() => {
       // Sans ce filet, une exception laissait le panneau sur « … » pour
       // toujours : pas de traduction, pas de voix, et aucun message.
@@ -375,6 +412,7 @@ export function useConversation(
     setActive(null);
     activeRef.current = null;
     volume.set(0);
+    finMicro.current = Date.now();
     fermerMicro.current();
     // Ne pas repasser en "idle" ici : la traduction ou la lecture peut être
     // encore en cours alors que le micro est déjà fermé.
@@ -478,7 +516,7 @@ export function useConversation(
     if (!turn?.target) return;
     const to = languageOf[turn.side === "top" ? "bottom" : "top"];
     setPhase("speaking");
-    void speak(turn.target, to);
+    void speak(turn.target, to, "relecture");
   }, [turn, languageOf, speak]);
 
   const clearError = useCallback(() => setError(null), []);
@@ -500,6 +538,6 @@ export function useConversation(
     [],
   );
 
-  return { phase, active, turn, error, volume, listen, stop, replay, clearError };
+  return { phase, active, turn, error, voixInfo, volume, listen, stop, replay, clearError };
 }
 

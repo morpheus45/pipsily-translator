@@ -67,6 +67,9 @@ function note(voix: Speech.Voice, langue: Language): number {
   let n = 0;
   if (sienne === attendue) n += 10;
   if (voix.quality === Speech.VoiceQuality.Enhanced) n += 4;
+  // Une voix « réseau » attend un serveur avant de parler, et se tait
+  // hors ligne : celle de l'appareil passe devant, à locale égale.
+  if (/network/i.test(voix.identifier)) n -= 5;
   return n;
 }
 
