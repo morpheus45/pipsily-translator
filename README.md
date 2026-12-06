@@ -232,7 +232,7 @@ ne rogne rien d'essentiel.
 
 ```bash
 npm run typecheck    # application + tests
-npm test             # 40 tests, sans téléphone ni émulateur
+npm test             # 45 tests, sans téléphone ni émulateur
 npx expo-doctor      # cohérence du projet Expo
 ```
 
@@ -255,7 +255,7 @@ jusqu'à l'usage réel :
 Vérifié ici :
 
 - TypeScript compile sans erreur, application et tests.
-- Les 40 tests passent.
+- Les 45 tests passent.
 - `npx expo-doctor` : 20 contrôles sur 20.
 - **Metro bundle l'application entière** (997 modules) : tout le graphe
   d'imports se résout réellement.
