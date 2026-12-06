@@ -62,10 +62,12 @@ jobs:
         run: npm ci
 
       # ─── 4b. Bibliothèques natives du pack hors ligne ───────────────
-      # npm ne lance plus tout seul le script d'installation de llama.rn.
-      # Sans ses bibliothèques déjà compilées, Gradle recompile tout
-      # llama.cpp : 45 minutes, puis l'éditeur de liens tombe. On les
-      # télécharge donc explicitement, et on s'arrête net si elles manquent.
+      # llama.rn fournit ses bibliothèques déjà compilées, téléchargées par
+      # un script d'installation que npm peut refuser de lancer seul. On le
+      # lance donc ici, et on s'arrête net si elles manquent. Rester sur
+      # une version stable : la préversion 0.13.0-rc.13 forçait Gradle à
+      # recompiler tout llama.cpp (45 minutes, puis échec de l'édition de
+      # liens).
       - name: 📥 Bibliothèques natives llama.rn
         run: |
           node ./node_modules/llama.rn/install/download-native-artifacts.js
