@@ -61,6 +61,16 @@ jobs:
       - name: 📦 npm ci
         run: npm ci
 
+      # ─── 4b. Bibliothèques natives du pack hors ligne ───────────────
+      # npm ne lance plus tout seul le script d'installation de llama.rn.
+      # Sans ses bibliothèques déjà compilées, Gradle recompile tout
+      # llama.cpp : 45 minutes, puis l'éditeur de liens tombe. On les
+      # télécharge donc explicitement, et on s'arrête net si elles manquent.
+      - name: 📥 Bibliothèques natives llama.rn
+        run: |
+          node ./node_modules/llama.rn/install/download-native-artifacts.js
+          ls -lh node_modules/llama.rn/android/src/main/jniLibs/arm64-v8a/
+
       # ─── 5. Garde-fous ──────────────────────────────────────────────
       # Un APK qui ne compile pas en TypeScript ou dont la table de
       # langues est fausse ne se verrait qu'une fois sur le téléphone.
