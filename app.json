@@ -21,7 +21,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B0D12"
+        "backgroundColor": "#0A0E1F"
       }
     },
     "ios": {
@@ -38,7 +38,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#0B0D12"
+          "backgroundColor": "#0A0E1F"
         }
       ],
       [
@@ -56,13 +56,13 @@
         "expo-build-properties",
         {
           "android": {
-            "extraProguardRules": "# ML Kit instancie ses composants par reflexion : sans constructeur, tout le moteur embarque rend null.\n-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }\n"
+            "extraProguardRules": "# ML Kit instancie ses composants par reflexion : sans constructeur, tout le moteur embarque rend null.\n-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }\n# llama.rn est appele depuis le code natif : sans cette regle, le pack hors ligne haute qualite ne se charge pas.\n-keep class com.rnllama.** { *; }\n"
           }
         }
       ]
     ],
     "icon": "./assets/icon.png",
-    "primaryColor": "#4DA6FF",
+    "primaryColor": "#3FD6FF",
     "description": "Traduction de conversation en face à face, à l'écrit et à l'oral, dans 59 langues.",
     "web": {
       "favicon": "./assets/favicon.png"
