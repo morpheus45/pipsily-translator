@@ -80,10 +80,16 @@ jobs:
           npm test
 
       # ─── 6. Lire la version depuis app.json ─────────────────────────
-      - name: 📖 Lire versionCode et versionName
+      # Le numéro de compilation sert de versionCode : il ne fait que
+      # monter, ce qu'Android exige pour installer par-dessus, et c'est lui
+      # que l'application compare à la dernière publication pour se mettre
+      # à jour. Écrit dans app.json avant prebuild, il se retrouve à la
+      # fois dans l'APK et dans le JavaScript embarqué.
+      - name: 📖 Fixer versionCode et lire versionName
         id: ver
         run: |
-          CODE=$(node -p "require('./app.json').expo.android.versionCode")
+          CODE=${{ github.run_number }}
+          node -e "const f='./app.json',j=require(f);j.expo.android.versionCode=$CODE;require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           NAME=$(node -p "require('./app.json').expo.version")
           echo "code=$CODE" >> $GITHUB_OUTPUT
           echo "name=$NAME" >> $GITHUB_OUTPUT
@@ -100,7 +106,9 @@ jobs:
       # Avec le secret KEYSTORE_BASE64 → signature stable : les mises à
       # jour s'installent par-dessus la version précédente.
       # Sans lui → keystore jetable, l'APK s'installe mais il faudra
-      # désinstaller avant de poser le build suivant.
+      # désinstaller avant de poser le build suivant, et la mise à jour
+      # depuis l'application échouera : Android refuse une signature qui
+      # change.
       - name: 🔑 Préparer le keystore
         id: ks
         env:
@@ -146,7 +154,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.code }}
-          name: "Pipsily Translator v${{ steps.ver.outputs.name }}"
+          name: "Pipsily Translator v${{ steps.ver.outputs.name }} (${{ steps.ver.outputs.code }})"
           draft: false
           prerelease: false
           body: |

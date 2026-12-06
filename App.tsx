@@ -14,6 +14,7 @@ import {
   moteurPrevu,
 } from "./src/engines/index.ts";
 import { DEFAULT_BOTTOM, DEFAULT_TOP, type Language } from "./src/languages.ts";
+import { installerMiseAJour, miseAJourDisponible } from "./src/miseAJour.ts";
 import { useOffline } from "./src/offline.ts";
 import { useSettings } from "./src/settings.ts";
 import { theme } from "./src/theme.ts";
@@ -32,6 +33,17 @@ export default function App() {
   const [sheetFor, setSheetFor] = useState<Side | null>(null);
   const [reglagesOuverts, setReglagesOuverts] = useState(false);
   const [recognizable, setRecognizable] = useState<string[] | null>(null);
+  /** Mise à jour publiée : proposée, en cours d'installation, ou rien. */
+  const [maj, setMaj] = useState<"non" | "dispo" | "encours">("non");
+
+  useEffect(() => {
+    void miseAJourDisponible().then((oui) => oui && setMaj("dispo"));
+  }, []);
+
+  const mettreAJour = useCallback(() => {
+    setMaj("encours");
+    void installerMiseAJour().finally(() => setMaj("dispo"));
+  }, []);
 
   const { settings, update, engineConfig, qualiteActive } = useSettings();
 
@@ -222,6 +234,34 @@ export default function App() {
               <Text style={styles.errorClose}>✕</Text>
             </Pressable>
           </Animated.View>
+        )}
+
+        {/* Jamais pendant qu'on parle, ni par-dessus une erreur. */}
+        {maj !== "non" && error === null && active === null && (
+          <View style={styles.errorWrap}>
+            <Pressable
+              onPress={mettreAJour}
+              disabled={maj === "encours"}
+              style={[styles.error, { backgroundColor: theme.ok }]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.errorText, { color: theme.bg }]}>
+                {maj === "encours"
+                  ? "Téléchargement de la mise à jour…"
+                  : "Nouvelle version disponible — appuie pour l'installer"}
+              </Text>
+              {maj === "dispo" && (
+                <Text
+                  onPress={() => setMaj("non")}
+                  style={[styles.errorClose, { color: theme.bg }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Plus tard"
+                >
+                  ✕
+                </Text>
+              )}
+            </Pressable>
+          </View>
         )}
 
         <LanguageSheet
