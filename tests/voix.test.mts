@@ -14,11 +14,11 @@ mock.module("expo-speech", {
 const { choisirVoix, ecarterVoix } = await import("../src/voix.ts");
 const { byCode } = await import("../src/languages.ts");
 
-test("une voix qui s'est tue n'est plus choisie", async () => {
+test("la voix de l'appareil passe avant la voix réseau, et une voix qui s'est tue n'est plus choisie", async () => {
   const en = byCode("en");
-  assert.equal(await choisirVoix(en), "en-us-x-iob-network");
-
-  ecarterVoix("en-us-x-iob-network");
-
   assert.equal(await choisirVoix(en), "en-us-x-sfg-local");
+
+  ecarterVoix("en-us-x-sfg-local");
+
+  assert.equal(await choisirVoix(en), "en-us-x-iob-network");
 });

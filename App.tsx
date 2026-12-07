@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 
+import appJson from "./app.json";
 import { LanguageSheet } from "./src/components/LanguageSheet.tsx";
 import { SettingsSheet } from "./src/components/SettingsSheet.tsx";
 import { SpeakerPanel } from "./src/components/SpeakerPanel.tsx";
@@ -49,7 +50,7 @@ export default function App() {
 
   const languageOf = useMemo(() => ({ top, bottom }), [top, bottom]);
   const offline = useOffline(top, bottom);
-  const { phase, active, turn, error, volume, listen, stop, replay, clearError } =
+  const { phase, active, turn, error, voixInfo, volume, listen, stop, replay, clearError } =
     useConversation(languageOf, engineConfig, settings.formality, offline.paroleInstallee);
 
   // La mémoire des traductions soignées, relue du disque une fois. Sans
@@ -221,7 +222,10 @@ export default function App() {
           onPickLanguage={() => setSheetFor("bottom")}
         />
 
-        <Text style={[styles.etat, { color: etat.couleur }]}>{etat.texte}</Text>
+        <Text style={[styles.etat, { color: etat.couleur }]}>
+          {etat.texte}
+          {`\nv${appJson.expo.android.versionCode}${voixInfo && ` · ${voixInfo}`}`}
+        </Text>
 
         {error !== null && (
           <Animated.View
@@ -323,6 +327,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     color: theme.textFaint,
     fontSize: 11,
+    textAlign: "center",
   },
   errorWrap: {
     position: "absolute",
