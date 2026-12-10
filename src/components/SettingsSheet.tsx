@@ -15,7 +15,9 @@ import {
 import { theme } from "../theme.ts";
 import {
   dernierEchecClaude,
+  dernierEchecDeepl,
   dernierEchecGemini,
+  MODELE_CLAUDE_PAR_DEFAUT,
   annulerPack,
   packGemma,
   supprimerPack,
@@ -76,12 +78,14 @@ export function SettingsSheet({
   // c'est ici que l'on doit pouvoir lire pourquoi Gemini n'a pas répondu.
   const [echecGemini, setEchecGemini] = useState<string | null>(null);
   const [echecClaude, setEchecClaude] = useState<string | null>(null);
+  const [echecDeepl, setEchecDeepl] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
       setSouvenirs(tailleMemoire());
       setEchecGemini(dernierEchecGemini());
       setEchecClaude(dernierEchecClaude());
+      setEchecDeepl(dernierEchecDeepl());
     }
   }, [visible]);
 
@@ -164,6 +168,14 @@ export function SettingsSheet({
               autoCorrect={false}
               secureTextEntry={!montrerCles}
             />
+            {echecDeepl ? (
+              <View style={styles.echec}>
+                <Text style={styles.echecTitre}>Dernier appel refusé</Text>
+                <Text style={styles.echecBrut} selectable>
+                  {echecDeepl}
+                </Text>
+              </View>
+            ) : null}
           </Section>
 
           <Section
@@ -340,7 +352,7 @@ export function SettingsSheet({
               <Text style={styles.optionNom}>Mémoire des traductions</Text>
               <Text style={styles.optionAide}>
                 {souvenirs === 0
-                  ? "Vide pour l'instant. Chaque phrase traduite en ligne par Gemini ou DeepL y est gardée, puis ressort telle quelle hors réseau."
+                  ? "Vide pour l'instant. Chaque phrase traduite en ligne par Gemini, DeepL ou Claude y est gardée, puis ressort telle quelle hors réseau."
                   : `${souvenirs} phrase${souvenirs > 1 ? "s" : ""} soignée${souvenirs > 1 ? "s" : ""}, déjà réutilisable${souvenirs > 1 ? "s" : ""} sans réseau. Plus tu utilises l'application en ligne, meilleur devient son mode hors ligne.`}
               </Text>
               {souvenirs > 0 && (
@@ -373,6 +385,18 @@ export function SettingsSheet({
             À ne changer que si tu sais pourquoi. Par défaut, l'alias suit
             automatiquement le meilleur modèle rapide du moment.
           </Text>
+
+          <Text style={styles.titreGroupe}>Modèle Claude</Text>
+          <TextInput
+            value={settings.claudeModel}
+            onChangeText={(v) => onChange("claudeModel", v)}
+            placeholder={MODELE_CLAUDE_PAR_DEFAUT}
+            placeholderTextColor={theme.textFaint}
+            style={styles.champ}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <Text style={styles.note}>À ne changer que si tu sais pourquoi.</Text>
         </ScrollView>
       </View>
     </Modal>

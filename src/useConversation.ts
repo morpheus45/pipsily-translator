@@ -11,6 +11,7 @@ import type { Language } from "./languages.ts";
 import { choisirVoix, ecarterVoix } from "./voix.ts";
 import {
   dernierEchecClaude,
+  dernierEchecDeepl,
   dernierEchecGemini,
   dernierEchecMlkit,
   translate,
@@ -48,6 +49,8 @@ function echecTraduction(config: EngineConfig, echec: EchecMlkit | null): string
     const claude = config.claudeKey ? dernierEchecClaude() : null;
     if (gemini) return `Gemini n'a pas traduit — ${gemini}`;
     if (claude) return `Claude n'a pas traduit — ${claude}`;
+    const deepl = config.deeplKey ? dernierEchecDeepl() : null;
+    if (deepl) return `DeepL n'a pas traduit — ${deepl}`;
     return "Le service de traduction n'a pas répondu. Vérifie le réseau.";
   }
   if (echec === "modele") {
@@ -103,6 +106,7 @@ const ERRORS: Record<string, string> = {
   network: "La reconnaissance vocale a besoin du réseau pour cette langue.",
   busy: "La reconnaissance vocale est déjà occupée.",
   client: "La reconnaissance vocale s'est interrompue. Réessaie.",
+  "speech-timeout": "Rien entendu. Reprends plus près du micro.",
 };
 
 export type Conversation = {
@@ -135,6 +139,12 @@ export function useConversation(
   /** Ce que la dernière lecture a réellement fait : sert au diagnostic. */
   const [voixInfo, setVoixInfo] = useState("");
   const finMicro = useRef(0);
+  /**
+   * Numéro de la lecture à voix haute en cours. Il change dès qu'on arrête,
+   * qu'on reprend le micro ou qu'on relance une lecture : une relance
+   * tardive de l'ancienne phrase parlerait sinon par-dessus le micro.
+   */
+  const lecture = useRef(0);
 
   const volume = useSharedValue(0);
 
@@ -181,6 +191,8 @@ export function useConversation(
 
   const speak = useCallback(async (text: string, language: Language, origine: string) => {
     if (!text) return;
+    const mienne = ++lecture.current;
+    const perimee = () => lecture.current !== mienne;
 
     // Android laisse tomber l'énoncé quand stop() et speak() se suivent
     // immédiatement. D'où une lecture qui partait une fois sur deux.
@@ -204,6 +216,7 @@ export function useConversation(
       // prendre la sienne, plutôt que de rester muet.
       const repli = () => {
         clearTimeout(garde);
+        if (perimee()) return;
         if (!voix || essai > 1) return setPhase("idle");
         ecarterVoix(voix);
         dire(null, 2);
@@ -211,6 +224,7 @@ export function useConversation(
       // Android accepte parfois la phrase sans jamais la dire, et sans
       // signaler d'erreur. Sans départ au bout du délai, on recommence.
       const garde = setTimeout(() => {
+        if (perimee()) return;
         noter("pas démarrée");
         Speech.stop();
         setTimeout(repli, 150);
@@ -230,21 +244,24 @@ export function useConversation(
         },
         onDone: () => {
           clearTimeout(garde);
+          if (perimee()) return;
           noter(`départ ${debut - lancee} ms, durée ${Date.now() - debut} ms`);
           setPhase("idle");
         },
         // Arrêt volontaire : si c'est le garde qui a coupé, il relance.
         onStopped: () => {
-          if (debut) setPhase("idle");
+          if (debut && !perimee()) setPhase("idle");
         },
         onError: () => {
+          if (perimee()) return;
           noter("erreur");
           repli();
         },
       });
     };
 
-    dire(await choisirVoix(language));
+    const voix = await choisirVoix(language);
+    if (!perimee()) dire(voix);
   }, []);
 
   // --- Événements de reconnaissance -------------------------------------
@@ -445,6 +462,7 @@ export function useConversation(
     async (side: Side) => {
       // Couper la voix de synthèse AVANT d'ouvrir le micro, sinon il
       // s'entend parler et transcrit sa propre traduction.
+      lecture.current++;
       Speech.stop();
 
       if (activeRef.current) {
@@ -509,7 +527,9 @@ export function useConversation(
       // stop() (et non abort()) pour obtenir un dernier résultat final.
       ExpoSpeechRecognitionModule.stop();
     }
+    lecture.current++;
     Speech.stop();
+    setPhase((current) => (current === "speaking" ? "idle" : current));
   }, []);
 
   const replay = useCallback(() => {

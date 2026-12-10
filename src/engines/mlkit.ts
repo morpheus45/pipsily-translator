@@ -86,10 +86,28 @@ export async function traduireHorsLigne(
   }
 }
 
+/**
+ * Au-delà, on rend la main. Sans réseau et sans modèle, ML Kit attend un
+ * téléchargement qui ne vient pas : l'écran restait sur « Traduction… ».
+ */
+const DELAI = 20000;
+
 export const mlkitEngine: Engine = {
   id: "mlkit",
   available: () => !moduleAbsent,
-  translate: (request) => traduireHorsLigne(request.text, request.from, request.to),
+  translate: (request) => {
+    let minuteur: ReturnType<typeof setTimeout> | undefined;
+    const tropLong = new Promise<null>((r) => {
+      minuteur = setTimeout(() => {
+        dernierEchec = "modele";
+        r(null);
+      }, DELAI);
+    });
+    return Promise.race([
+      traduireHorsLigne(request.text, request.from, request.to),
+      tropLong,
+    ]).finally(() => clearTimeout(minuteur));
+  },
 };
 
 /** Le module natif est-il utilisable sur cet appareil ? */

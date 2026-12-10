@@ -22,7 +22,7 @@ export {
   prechargerPaire,
   type EchecMlkit,
 } from "./mlkit.ts";
-export { supporteDeepl } from "./deepl.ts";
+export { dernierEchecDeepl, supporteDeepl } from "./deepl.ts";
 export {
   annulerPack,
   packGemma,
@@ -94,6 +94,16 @@ function chaine(config: EngineConfig): Engine[] {
  * mot de l'embarqué sans jamais appeler le moteur soigné.
  */
 const cache = new Map<string, TranslationResult>();
+
+/**
+ * Temps accordé, en tout, aux services en ligne pour une phrase.
+ *
+ * Chacun a son propre délai de 12 s : sur un réseau qui ne répond pas, les
+ * trois à la suite faisaient attendre plus de 30 s avant le hors-ligne.
+ * Passé ce temps, on va droit aux moteurs de l'appareil.
+ */
+const BUDGET_RESEAU = 12000;
+const EN_LIGNE: ReadonlySet<EngineId> = new Set<EngineId>(["gemini", "deepl", "claude"]);
 const CACHE_MAX = 300;
 
 function cleCache(request: TranslationRequest): string {
@@ -119,8 +129,15 @@ export async function translate(
   const connu = request.interim ? cache.get(cle) : undefined;
   if (connu) return connu;
 
+  // Compté depuis le premier essai en ligne : en « hors ligne d'abord »,
+  // le temps passé sur l'appareil ne doit pas priver du réseau.
+  let debutReseau = 0;
   for (const moteur of chaine(config)) {
     if (!moteur.available(request)) continue;
+    if (EN_LIGNE.has(moteur.id)) {
+      debutReseau ||= Date.now();
+      if (Date.now() - debutReseau >= BUDGET_RESEAU) continue;
+    }
 
     // Chaque moteur est isolé. Un moteur est censé renvoyer null quand il
     // échoue, mais rien ne l'y force : sans ce garde, une seule exception

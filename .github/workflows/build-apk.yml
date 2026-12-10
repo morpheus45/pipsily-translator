@@ -14,6 +14,12 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
+# Un seul build à la fois : deux builds simultanés publieraient deux
+# versions en même temps. Le suivant attend la fin du premier.
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Compiler et publier PipsilyTranslator.apk
@@ -143,7 +149,10 @@ jobs:
           KEY_PASS: ${{ secrets.KEY_PASSWORD || 'pipsily' }}
         run: |
           chmod +x gradlew
+          # Processeurs de téléphone uniquement : sans x86 (émulateurs),
+          # l'APK est bien plus léger à télécharger à chaque mise à jour.
           ./gradlew assembleRelease --no-daemon \
+            -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
             -Pandroid.injected.signing.store.file=/tmp/release.jks \
             -Pandroid.injected.signing.store.password="$STORE_PASS" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
