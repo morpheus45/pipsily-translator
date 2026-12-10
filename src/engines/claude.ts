@@ -30,12 +30,11 @@ const VERSION = "2023-06-01";
 export const MODELE_CLAUDE_PAR_DEFAUT = "claude-opus-5";
 
 /**
- * Une phrase traduite tient largement dedans.
- *
- * Volontairement bas, contre l'usage : la sortie attendue est une seule
- * phrase, et un plafond serré borne la latence autant que la dépense.
+ * Une phrase traduite tient largement dedans, réflexion du modèle
+ * comprise : elle est décomptée du même plafond. Trop bas, la phrase
+ * serait coupée ; ce plafond ne coûte rien tant qu'il n'est pas atteint.
  */
-const MAX_JETONS = 1024;
+const MAX_JETONS = 4096;
 
 /**
  * `output_config` n'existe pas sur tous les modèles — Haiku 4.5 le rejette.
@@ -60,7 +59,7 @@ function expliquer(status: number, detail: string): string {
     return "Clé Claude refusée. Vérifie-la dans les réglages.";
   }
   if (status === 404) {
-    return "Modèle Claude introuvable. Vérifie son nom dans les réglages.";
+    return "Modèle Claude introuvable. Vérifie son nom tout en bas des réglages.";
   }
   return `HTTP ${status}${detail ? ` — ${detail}` : ""}`.slice(0, 300);
 }
@@ -165,6 +164,12 @@ export function claudeEngine(cle: string | null, modele: string): Engine {
         // lirait un contenu vide en croyant à une traduction.
         if (corps.stop_reason === "refusal") {
           dernierEchec = "Phrase écartée par Claude. Un autre moteur prend le relais.";
+          return null;
+        }
+
+        // Plafond atteint : la phrase est coupée, on ne la lit pas à voix haute.
+        if (corps.stop_reason === "max_tokens") {
+          dernierEchec = "Réponse de Claude coupée avant la fin.";
           return null;
         }
 

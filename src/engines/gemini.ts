@@ -33,7 +33,7 @@ export const MODELE_PAR_DEFAUT = "gemini-flash-latest";
  * rien n'indique qu'il suffisait de corriger un mot. L'application se
  * rabat maintenant toute seule, et retient ce qui a marché.
  */
-const REPLIS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"] as const;
+const REPLIS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash", "gemini-flash-latest"] as const;
 
 /**
  * Repli trouvé, et le modèle demandé qui l'avait rendu nécessaire.

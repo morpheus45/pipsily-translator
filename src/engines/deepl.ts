@@ -37,6 +37,20 @@ function endpoint(cle: string): string {
     : "https://api.deepl.com/v2/translate";
 }
 
+/** Pourquoi le dernier appel n'a rien rendu, comme pour Gemini et Claude. */
+let dernierEchec: string | null = null;
+
+export function dernierEchecDeepl(): string | null {
+  return dernierEchec;
+}
+
+function expliquer(status: number): string {
+  if (status === 401 || status === 403) return "Clé DeepL refusée. Vérifie-la dans les réglages.";
+  if (status === 456) return "Quota DeepL du mois épuisé.";
+  if (status === 429) return "Trop de demandes à DeepL. Réessaie dans un instant.";
+  return `HTTP ${status}`;
+}
+
 export function supporteDeepl(code: string): boolean {
   return code in CIBLES;
 }
@@ -100,7 +114,11 @@ export function deeplEngine(cle: string | null): Engine {
         reponse = await envoyer(sansRegistre);
       }
 
-      if (!reponse || !reponse.ok) return null;
+      if (!reponse || !reponse.ok) {
+        dernierEchec = reponse ? expliquer(reponse.status) : "Pas de réponse de DeepL.";
+        return null;
+      }
+      dernierEchec = null;
 
       try {
         const data = (await reponse.json()) as {

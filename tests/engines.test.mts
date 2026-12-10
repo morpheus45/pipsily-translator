@@ -163,6 +163,8 @@ const {
   translate,
   viderCache,
   dernierEchecGemini,
+  dernierEchecDeepl,
+  dernierEchecClaude,
   paireHorsLigne,
   prechargerPaire,
   moteurPrevu,
@@ -672,4 +674,48 @@ test("si le pack plante, l'embarqué reprend la phrase", async () => {
   packSurDisque = false;
   verifierPack();
   assert.equal(r.engine, "mlkit");
+});
+
+test("un refus de DeepL est expliqué, comme pour Gemini et Claude", async () => {
+  // Une clé DeepL refusée ou un quota épuisé ne laissaient aucune trace :
+  // l'écran disait seulement de vérifier le réseau.
+  geminiRepond = null;
+  deeplRepond = null;
+
+  await translate(demande(), AVEC_CLES);
+  assert.match(dernierEchecDeepl() ?? "", /Quota DeepL/);
+
+  deeplRepond = "DeepL";
+  await translate(demande(), AVEC_CLES);
+  assert.equal(dernierEchecDeepl(), null, "un succès efface l'ancien motif");
+});
+
+test("un réseau qui ne répond pas ne fait pas attendre trois délais de suite", async () => {
+  // Gemini met 13 s à échouer : DeepL et Claude ne sont plus essayés, on
+  // passe droit à l'appareil.
+  let horloge = 1_000_000;
+  const faux = mock.method(Date, "now", () => horloge);
+  globalThis.fetch = (async (url: string) => {
+    appels.push(String(url).includes("generativelanguage") ? "gemini" : "autre");
+    horloge += 13_000;
+    throw new TypeError("Network request failed");
+  }) as unknown as typeof fetch;
+
+  try {
+    const r = await translate(demande(), { ...AVEC_CLES, claudeKey: "cle-claude" });
+    assert.equal(r.engine, "mlkit");
+    assert.deepEqual(appels, ["gemini", "mlkit"]);
+  } finally {
+    faux.mock.restore();
+  }
+});
+
+test("une réponse de Claude coupée n'est pas prise pour une traduction", async () => {
+  globalThis.fetch = (async () =>
+    reponse({ content: [{ type: "text", text: "Hello, how" }], stop_reason: "max_tokens" })) as unknown as typeof fetch;
+
+  const r = await translate(demande(), { ...SANS_CLE, claudeKey: "cle-claude" });
+
+  assert.equal(r.engine, "mlkit");
+  assert.match(dernierEchecClaude() ?? "", /coupée/);
 });
